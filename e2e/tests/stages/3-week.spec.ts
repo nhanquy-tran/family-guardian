@@ -16,6 +16,10 @@ test.describe("stage week: seven days of usage, no rules", () => {
     await expectFocusCard(page, "Mia", mia);
     await expectFocusCard(page, "Leo", leo);
     await expectFocusCard(page, "Noah", expectedTrend(fixture, NOAH));
+    for (const name of ["Mia", "Leo", "Noah"]) {
+      await expect(page.getByRole("article", { name: `Last 12 hours for ${name}` })).toBeVisible();
+    }
+    await expect(page.getByRole("article", { name: "Last 12 hours for Noah" })).toContainText("Never connected");
     await shot("overview-week");
   });
 
