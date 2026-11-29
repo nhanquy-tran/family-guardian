@@ -11,7 +11,7 @@ const label = (c: Category) => c.charAt(0).toUpperCase() + c.slice(1);
 function ChildCard({ child, now }: { child: ChildRecent; now: Date }) {
   const categories = CATEGORIES.filter((c) => child.byCategory[c] > 0).sort((a, b) => child.byCategory[b] - child.byCategory[a]);
   return (
-    <section className={`${card} space-y-4`} aria-label={`Last 12 hours for ${child.name}`}>
+    <article className={`${card} space-y-4`} aria-label={`Last 12 hours for ${child.name}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h2 className={cardTitle}>{child.name}</h2>
         <span className="text-sm text-ink-2">Last 12 hours</span>
@@ -88,7 +88,7 @@ function ChildCard({ child, now }: { child: ChildRecent; now: Date }) {
         <a href={`/dashboard/usage/${child.childId}`} className="text-accent-ink underline">View usage</a>
         <a href={`/dashboard/children/${child.childId}/rules`} className="text-accent-ink underline">Rules &amp; limits</a>
       </div>
-    </section>
+    </article>
   );
 }
 
