@@ -5,7 +5,7 @@ export type FakeResult = { data?: unknown; error?: FakeError | null };
 export type FakeCall = { table: string; ops: [string, unknown[]][] };
 export type Resolver = (call: FakeCall) => FakeResult;
 
-const CHAIN = ["select", "insert", "update", "delete", "upsert", "eq", "in", "gt", "not", "order", "range"];
+const CHAIN = ["select", "insert", "update", "delete", "upsert", "eq", "in", "gt", "gte", "lt", "not", "order", "range"];
 const WRITES = ["insert", "update", "delete", "upsert"];
 
 export const RLS_VIOLATION: FakeError = { code: "42501", message: "new row violates row-level security policy" };
