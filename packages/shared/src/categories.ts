@@ -89,15 +89,15 @@ function find(record: Readonly<Record<string, Category>>, path: readonly string[
   return undefined;
 }
 
-/**
- * Resolves a domain to a category. Overrides (lowercase keys) beat the seed, even a more specific seed entry;
- * within each, the most specific host wins; school hosts default to education. Never throws.
- */
 /** Schools and universities: `x.edu` and `x.edu.<two-letter country>` (both public suffixes). */
 export function isSchoolHost(domain: string): boolean {
   return /(^|\.)[a-z0-9-]+\.edu(\.[a-z]{2})?$/.test(domain.trim().toLowerCase().replace(/\.$/, ""));
 }
 
+/**
+ * Resolves a domain to a category. Overrides (lowercase keys) beat the seed, even a more specific seed entry;
+ * within each, the most specific host wins; school hosts default to education. Never throws.
+ */
 export function categorize(domain: string, overrides?: Readonly<Record<string, Category>>): Category {
   const path = lookupPath(domain);
   const known = (overrides && find(overrides, path)) ?? find(SEED_CATEGORIES, path);
