@@ -1,6 +1,6 @@
 "use client";
 
-import { CATEGORIES, type Category } from "@fg/shared";
+import { CATEGORIES } from "@fg/shared";
 import { useState, type ReactElement } from "react";
 import type { MapRow, MapSource } from "../lib/category-map";
 import { categoryLabel } from "../lib/category-label";
