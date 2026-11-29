@@ -152,20 +152,38 @@ describe("children page", () => {
 });
 
 describe("categories page", () => {
-  it("lists the family's overrides and pre-fills a valid domain", async () => {
-    use({ domain_categories: { data: [{ id: "o1", domain: "roblox.com", category: "games" }], error: null } });
+  it("lists the mapping and describes a checked domain", async () => {
+    use({
+      domain_categories: { data: [{ id: "o1", domain: "roblox.com", category: "education", family_id: "fam-1" }], error: null },
+      children: { data: [], error: null },
+    });
     const out = html(await CategoriesPage({ searchParams: query({ domain: ["https://www.Minecraft.net/x"] }) }));
     expect(out).toContain("roblox.com");
-    expect(out).toContain('value="minecraft.net"');
+    expect(out).toContain("Your change");
+    expect(out.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("minecraft.net is in Games (built-in)");
   });
 
   it("shows query errors, load failures and ignores an invalid domain", async () => {
-    use({ domain_categories: { data: [], error: null } });
+    use({ domain_categories: { data: [], error: null }, children: { data: [], error: null } });
     const out = html(await CategoriesPage({ searchParams: query({ error: "not_found", domain: "not a domain" }) }));
-    expect(out).toContain("That override no longer exists");
+    expect(out).toContain("That change no longer exists");
     expect(out).not.toContain("not a domain");
     use({ domain_categories: { data: null, error: DB_ERROR } });
-    expect(html(await CategoriesPage({ searchParams: query() }))).toContain("Overrides could not be loaded or saved");
+    expect(html(await CategoriesPage({ searchParams: query() }))).toContain("Categories could not be loaded");
+  });
+
+  it("confirms a change or a reset and flags an invalid domain", async () => {
+    use({ domain_categories: { data: [], error: null }, children: { data: [], error: null } });
+    const flat = (out: string) => out.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const changed = html(await CategoriesPage({ searchParams: query({ domain: "vnexpress.net", from: "news", to: "education" }) }));
+    expect(flat(changed)).toContain("vnexpress.net: News → Education");
+    const reset = html(await CategoriesPage({ searchParams: query({ domain: "vnexpress.net", reset: "news" }) }));
+    expect(flat(reset)).toContain("vnexpress.net is back to News");
+    const bogus = html(await CategoriesPage({ searchParams: query({ domain: "vnexpress.net", to: "music", reset: "music" }) }));
+    expect(flat(bogus)).not.toContain("→");
+    expect(flat(bogus)).not.toContain("is back to");
+    const invalid = html(await CategoriesPage({ searchParams: query({ domain: "not a domain" }) }));
+    expect(invalid).toContain("Enter a valid website");
   });
 });
 

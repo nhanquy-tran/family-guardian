@@ -37,6 +37,20 @@ describe("Change category from top sites", () => {
     }
   });
 
+  it("Top sites show their category", () => {
+    const html = renderToStaticMarkup(
+      createElement(UsageView, {
+        result: { ...result(["youtube.com"]), overrides: { "youtube.com": "education" as const } },
+        view: "today",
+        tz: "UTC",
+        today: TODAY,
+      }),
+    );
+    const sites = html.slice(html.indexOf("Top sites"));
+    const row = sites.match(/<li[^>]*>(?:(?!<\/li>)[\s\S])*youtube\.com[\s\S]*?<\/li>/)?.[0] ?? "";
+    expect(row).toContain("Education");
+  });
+
   it("No sites, no links", () => {
     const html = render([], "today");
     expect(html).toContain("No activity yet.");
