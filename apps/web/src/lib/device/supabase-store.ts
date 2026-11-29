@@ -5,46 +5,64 @@ import type { RulesStore } from "./rules-endpoint";
 
 const PAGE = 1000;
 
-async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise<OtherUsage | null> {
-  const { data: rows, error } = await client.rpc("device_other_usage", { p_device_id: deviceId });
-  if (error) throw error;
-  const usage = (rows ?? []) as { day: string; domain: string | null; seconds: number | string }[];
-  const first = usage[0];
-  if (!first) return null;
+type UsageRow = { day: string; domain: string | null; seconds: number | string };
+type OverrideRow = { family_id: string | null; domain: string; category: Category };
 
-  const { data: dev, error: devError } = await client
+async function loadFamilyId(client: SupabaseClient, deviceId: string): Promise<string | undefined> {
+  const { data: dev, error } = await client
     .from("devices")
     .select("children(family_id)")
     .eq("id", deviceId)
     .maybeSingle();
-  if (devError) throw devError;
-  const familyId = (dev?.children as unknown as { family_id: string } | null)?.family_id;
-  if (!familyId) return null;
+  if (error) throw error;
+  return (dev?.children as unknown as { family_id: string } | null)?.family_id;
+}
 
-  const overrideRows: { family_id: string | null; domain: string; category: Category }[] = [];
+async function loadOverrideRows(client: SupabaseClient, familyId: string): Promise<OverrideRow[]> {
+  const overrideRows: OverrideRow[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error: ovError } = await client
+    const { data, error } = await client
       .from("domain_categories")
       .select("family_id, domain, category")
       .or(`family_id.is.null,family_id.eq.${familyId}`)
       .order("domain")
       .order("family_id", { nullsFirst: true })
       .range(from, from + PAGE - 1);
-    if (ovError) throw ovError;
-    overrideRows.push(...((data ?? []) as typeof overrideRows));
-    if ((data ?? []).length < PAGE) break;
+    if (error) throw error;
+    overrideRows.push(...((data ?? []) as OverrideRow[]));
+    if ((data ?? []).length < PAGE) return overrideRows;
   }
-  const overrides: Record<string, Category> = {};
-  for (const row of overrideRows) if (row.family_id === null) overrides[row.domain] = row.category;
-  for (const row of overrideRows) if (row.family_id !== null) overrides[row.domain] = row.category;
+}
 
+function mergeOverrides(rows: OverrideRow[]): Record<string, Category> {
+  const overrides: Record<string, Category> = {};
+  for (const row of rows) if (row.family_id === null) overrides[row.domain] = row.category;
+  for (const row of rows) if (row.family_id !== null) overrides[row.domain] = row.category;
+  return overrides;
+}
+
+function secondsByCategory(usage: UsageRow[], overrides: Record<string, Category>): Partial<Record<Category, number>> {
   const seconds: Partial<Record<Category, number>> = {};
   for (const row of usage) {
     if (row.domain === null) continue;
     const category = categorize(row.domain, overrides);
     seconds[category] = (seconds[category] ?? 0) + Number(row.seconds);
   }
-  return { day: first.day, seconds };
+  return seconds;
+}
+
+async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise<OtherUsage | null> {
+  const { data: rows, error } = await client.rpc("device_other_usage", { p_device_id: deviceId });
+  if (error) throw error;
+  const usage = (rows ?? []) as UsageRow[];
+  const first = usage[0];
+  if (!first) return null;
+
+  const familyId = await loadFamilyId(client, deviceId);
+  if (!familyId) return null;
+
+  const overrides = mergeOverrides(await loadOverrideRows(client, familyId));
+  return { day: first.day, seconds: secondsByCategory(usage, overrides) };
 }
 
 export function createHeartbeatStore(client: SupabaseClient): HeartbeatStore {
