@@ -16,6 +16,7 @@
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run lint && npm run test",
     "check:ci": "npm run typecheck && npm run lint && npm run coverage",
+    "mutation": "stryker run",
     "e2e": "npm run e2e -w @fg/e2e",
     "e2e:seed": "npm run seed -w @fg/e2e --",
     "e2e:reset": "npm run reset -w @fg/e2e",
@@ -24,6 +25,8 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
     "@fission-ai/openspec": "2.1.0",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@vitest/coverage-v8": "^5.1.1",
     "typescript": "^5",
     "vitest": "^5"

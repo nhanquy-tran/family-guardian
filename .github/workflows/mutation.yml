@@ -1,0 +1,55 @@
+name: Mutation
+
+# Monthly mutation testing of the shared package and the device endpoints (ADR 0026). Not a PR check.
+on:
+  schedule:
+    - cron: "0 3 1 * *"
+  workflow_dispatch:
+    inputs:
+      mutate:
+        description: Optional file pattern to mutate instead of stryker.config.json's scope
+        required: false
+        default: ""
+
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+      - name: Stryker
+        env:
+          MUTATE: ${{ inputs.mutate }}
+        run: |
+          if [ -n "$MUTATE" ]; then npx stryker run --mutate "$MUTATE"; else npx stryker run; fi
+      - name: Score by file
+        if: always() && hashFiles('reports/mutation/mutation.json') != ''
+        run: |
+          node -e '
+            const r = require("./reports/mutation/mutation.json");
+            const rows = [];
+            const total = { k: 0, s: 0 };
+            for (const [file, f] of Object.entries(r.files)) {
+              const c = (st) => f.mutants.filter((m) => st.includes(m.status)).length;
+              const k = c(["Killed", "Timeout"]);
+              const s = c(["Survived", "NoCoverage"]);
+              total.k += k; total.s += s;
+              rows.push(`| \`${file}\` | ${k + s ? ((100 * k) / (k + s)).toFixed(1) : "n/a"} | ${k} | ${s} |`);
+            }
+            const score = total.k + total.s ? ((100 * total.k) / (total.k + total.s)).toFixed(1) : "n/a";
+            console.log(["### Mutation score " + score + "%", "", "| File | Score % | Killed | Survived |", "|---|---:|---:|---:|", ...rows.sort()].join("\n"));
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: reports/mutation/
+          retention-days: 60
