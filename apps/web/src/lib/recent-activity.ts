@@ -83,7 +83,7 @@ async function readPages(fetchPage: (from: number, to: number) => PromiseLike<Pa
   }
 }
 
-/** Everything the "Last 12 hours" cards need, read with the parent's session client; any failed read is an error. */
+/** Loads everything the "Last 12 hours" cards need with the parent's session client; any failed read returns an error. */
 export async function loadRecentActivity(client: SupabaseClient, tz: string, now: Date): Promise<RecentResult> {
   const startIso = new Date(now.getTime() - WINDOW_MS).toISOString();
   const days = [...new Set([localDay(now.toISOString(), tz), localDay(startIso, tz)])];
