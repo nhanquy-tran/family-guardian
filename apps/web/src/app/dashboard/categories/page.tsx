@@ -1,4 +1,4 @@
-import { CATEGORIES, type Category } from "@fg/shared";
+import { CATEGORIES, resolveTimezone, type Category } from "@fg/shared";
 import { CategoryMapView } from "../../../components/category-map-view";
 import { normalizeBlockDomain } from "../../../lib/block-rules";
 import { describeDomain, loadCategoryMap } from "../../../lib/category-map";
@@ -12,7 +12,7 @@ const asCategory = (value: string | undefined): Category | null =>
 
 export default async function Page({ searchParams }: Props) {
   const query = await searchParams;
-  const tz = first(query.tz) ?? "UTC";
+  const tz = resolveTimezone(first(query.tz) ?? null);
   const map = await loadCategoryMap(await createClient(), tz);
   const rawDomain = first(query.domain);
   const domain = rawDomain ? normalizeBlockDomain(rawDomain) : null;
