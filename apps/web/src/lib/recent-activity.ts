@@ -83,6 +83,50 @@ async function readPages(fetchPage: (from: number, to: number) => PromiseLike<Pa
   }
 }
 
+async function loadTimeline(client: SupabaseClient, childId: string, tz: string, days: string[]): Promise<TimelineDayRow[] | null> {
+  const timeline: TimelineDayRow[] = [];
+  for (const day of days) {
+    const rows = await readPages((f, t) =>
+      client.rpc("usage_timeline", { child_id: childId, tz, day }).order("minute_of_day").range(f, t),
+    );
+    if (!rows) return null;
+    for (const r of rows as { minute_of_day: number; domains: unknown; seconds: unknown }[]) {
+      timeline.push({
+        day,
+        minuteOfDay: Number(r.minute_of_day),
+        domains: Array.isArray(r.domains) ? (r.domains as string[]) : [],
+        seconds: Array.isArray(r.seconds) ? (r.seconds as number[]) : [],
+      });
+    }
+  }
+  return timeline;
+}
+
+async function loadBlocks(
+  client: SupabaseClient,
+  deviceIds: string[],
+  startIso: string,
+): Promise<{ domain: string; at: string }[] | null> {
+  if (deviceIds.length === 0) return [];
+  const rows = await readPages((f, t) =>
+    client
+      .from("block_events")
+      .select("domain, at")
+      .in("device_id", deviceIds)
+      .gt("at", startIso)
+      .order("at")
+      .range(f, t),
+  );
+  return rows as { domain: string; at: string }[] | null;
+}
+
+function mergeOverrides(cats: { domain: string; category: Category; family_id: string | null }[]): Record<string, Category> {
+  const overrides: Record<string, Category> = {};
+  for (const r of cats) if (r.family_id === null) overrides[r.domain.toLowerCase()] = r.category;
+  for (const r of cats) if (r.family_id !== null) overrides[r.domain.toLowerCase()] = r.category;
+  return overrides;
+}
+
 /** Everything the "Last 12 hours" cards need, read with the parent's session client; any failed read is an error. */
 export async function loadRecentActivity(client: SupabaseClient, tz: string, now: Date): Promise<RecentResult> {
   const startIso = new Date(now.getTime() - WINDOW_MS).toISOString();
@@ -99,42 +143,15 @@ export async function loadRecentActivity(client: SupabaseClient, tz: string, now
   )) as { domain: string; category: Category; family_id: string | null }[] | null;
   if (!children || !devices || !cats) return { status: "error" };
 
-  const overrides: Record<string, Category> = {};
-  for (const r of cats) if (r.family_id === null) overrides[r.domain.toLowerCase()] = r.category;
-  for (const r of cats) if (r.family_id !== null) overrides[r.domain.toLowerCase()] = r.category;
+  const overrides = mergeOverrides(cats);
 
   const result: ChildRecent[] = [];
   for (const child of children) {
     const own = devices.filter((d) => d.child_id === child.id);
-    const timeline: TimelineDayRow[] = [];
-    for (const day of days) {
-      const rows = await readPages((f, t) =>
-        client.rpc("usage_timeline", { child_id: child.id, tz, day }).order("minute_of_day").range(f, t),
-      );
-      if (!rows) return { status: "error" };
-      for (const r of rows as { minute_of_day: number; domains: unknown; seconds: unknown }[]) {
-        timeline.push({
-          day,
-          minuteOfDay: Number(r.minute_of_day),
-          domains: Array.isArray(r.domains) ? (r.domains as string[]) : [],
-          seconds: Array.isArray(r.seconds) ? (r.seconds as number[]) : [],
-        });
-      }
-    }
-    let blocks: { domain: string; at: string }[] = [];
-    if (own.length > 0) {
-      const rows = await readPages((f, t) =>
-        client
-          .from("block_events")
-          .select("domain, at")
-          .in("device_id", own.map((d) => d.id))
-          .gt("at", startIso)
-          .order("at")
-          .range(f, t),
-      );
-      if (!rows) return { status: "error" };
-      blocks = rows as { domain: string; at: string }[];
-    }
+    const timeline = await loadTimeline(client, child.id, tz, days);
+    if (!timeline) return { status: "error" };
+    const blocks = await loadBlocks(client, own.map((d) => d.id), startIso);
+    if (!blocks) return { status: "error" };
     const summary = summarizeRecent({
       tz,
       now,

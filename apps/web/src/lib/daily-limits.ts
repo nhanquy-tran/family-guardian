@@ -23,13 +23,12 @@ export async function listDailyLimits(client: SupabaseClient, childId: string): 
   }
 }
 
-export async function saveDailyLimits(
-  client: SupabaseClient,
-  childId: string,
-  values: Record<string, string>,
-): Promise<SaveLimitsResult> {
+type LimitRow = { child_id: string; category: string; minutes_per_day: number };
+type ParsedLimits = { ok: true; set: LimitRow[]; cleared: string[] } | { ok: false; error: DailyLimitError };
+
+function parseLimits(childId: string, values: Record<string, string>): ParsedLimits {
   const known = CATEGORIES as readonly string[];
-  const set: { child_id: string; category: string; minutes_per_day: number }[] = [];
+  const set: LimitRow[] = [];
   const cleared: string[] = [];
   for (const [category, raw] of Object.entries(values)) {
     if (!known.includes(category)) return { ok: false, error: "invalid_category" };
@@ -42,6 +41,17 @@ export async function saveDailyLimits(
     if (!(minutes >= 5 && minutes <= 1440)) return { ok: false, error: "invalid_minutes" };
     set.push({ child_id: childId, category, minutes_per_day: minutes });
   }
+  return { ok: true, set, cleared };
+}
+
+export async function saveDailyLimits(
+  client: SupabaseClient,
+  childId: string,
+  values: Record<string, string>,
+): Promise<SaveLimitsResult> {
+  const parsed = parseLimits(childId, values);
+  if (!parsed.ok) return parsed;
+  const { set, cleared } = parsed;
   try {
     // A delete matching no limit is normal, so a clear-only save checks that RLS lets the parent see the child.
     if (set.length === 0) {

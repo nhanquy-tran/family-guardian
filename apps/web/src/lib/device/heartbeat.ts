@@ -60,60 +60,93 @@ function keepBlocked(raw: unknown, now: number): { at: string; domain: string } 
   return { at: new Date(ms).toISOString(), domain: parsed.data.domain };
 }
 
-export async function handleHeartbeat(input: HeartbeatInput): Promise<HeartbeatResult> {
-  const { store, now } = input;
+type Device = { deviceId: string; rulesVersion: number };
+type Envelope = ReturnType<typeof HeartbeatEnvelope.parse>;
+type BlockedRow = { device_id: string; at: string; domain: string };
+type Step<T> = { ok: true; value: T } | { ok: false; result: HeartbeatResult };
+const stop = (status: Parameters<typeof fail>[0], error: string): Step<never> => ({ ok: false, result: fail(status, error) });
 
-  const match = /^bearer (\S+)$/i.exec(input.authorization ?? "");
-  if (!match) return fail(401, "unauthorized");
-
-  let device: { deviceId: string; rulesVersion: number } | null;
+async function authenticate(authorization: string | null, store: HeartbeatStore): Promise<Step<Device>> {
+  const match = /^bearer (\S+)$/i.exec(authorization ?? "");
+  if (!match) return stop(401, "unauthorized");
+  let device: Device | null;
   try {
     device = await store.findDevice(hashDeviceToken(match[1]));
   } catch {
-    return fail(500, "server_error");
+    return stop(500, "server_error");
   }
-  if (!device) return fail(401, "unauthorized");
+  return device ? { ok: true, value: device } : stop(401, "unauthorized");
+}
 
+function parseEnvelope(rawBody: string): Step<Envelope> {
   let json: unknown;
   try {
-    json = JSON.parse(input.rawBody);
+    json = JSON.parse(rawBody);
   } catch {
-    return fail(400, "invalid_request");
+    return stop(400, "invalid_request");
   }
   const envelope = HeartbeatEnvelope.safeParse(json);
-  if (!envelope.success) return fail(400, "invalid_request");
-  const { entries, browser, extensionVersion } = envelope.data;
-  const blockedRaw = envelope.data.blocked ?? [];
-  if (entries.length > MAX_HEARTBEAT_ENTRIES || blockedRaw.length > MAX_BLOCKED_ATTEMPTS) {
-    return fail(413, "too_many_entries");
+  if (!envelope.success) return stop(400, "invalid_request");
+  const blockedCount = envelope.data.blocked?.length ?? 0;
+  if (envelope.data.entries.length > MAX_HEARTBEAT_ENTRIES || blockedCount > MAX_BLOCKED_ATTEMPTS) {
+    return stop(413, "too_many_entries");
   }
+  return { ok: true, value: envelope.data };
+}
 
+function collectRows(envelope: Envelope, deviceId: string, now: Date) {
   const nowMinute = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS;
   const rows = new Map<string, UsageRow>();
   let skipped = 0;
-  for (const raw of entries) {
+  for (const raw of envelope.entries) {
     const kept = keepEntry(raw, nowMinute);
     if (!kept) {
       skipped += 1;
       continue;
     }
     rows.set(`${kept.minuteUtc}|${kept.domain}`, {
-      device_id: device.deviceId,
+      device_id: deviceId,
       minute_utc: kept.minuteUtc,
       domain: kept.domain,
       seconds: kept.seconds,
     });
   }
 
-  const blocked = new Map<string, { device_id: string; at: string; domain: string }>();
-  for (const raw of blockedRaw) {
+  const blocked = new Map<string, BlockedRow>();
+  for (const raw of envelope.blocked ?? []) {
     const kept = keepBlocked(raw, now.getTime());
     if (!kept) {
       skipped += 1;
       continue;
     }
-    blocked.set(`${kept.at}|${kept.domain}`, { device_id: device.deviceId, ...kept });
+    blocked.set(`${kept.at}|${kept.domain}`, { device_id: deviceId, ...kept });
   }
+  return { rows, blocked, skipped };
+}
+
+async function optionalOtherUsage(store: HeartbeatStore, deviceId: string): Promise<OtherUsage | undefined> {
+  try {
+    const parsed = OtherUsageSchema.safeParse(await store.otherUsage(deviceId));
+    if (parsed.success) return parsed.data;
+  } catch {
+    // optional field: the heartbeat still succeeds without it
+  }
+  return undefined;
+}
+
+export async function handleHeartbeat(input: HeartbeatInput): Promise<HeartbeatResult> {
+  const { store, now } = input;
+
+  const auth = await authenticate(input.authorization, store);
+  if (!auth.ok) return auth.result;
+  const device = auth.value;
+
+  const parsed = parseEnvelope(input.rawBody);
+  if (!parsed.ok) return parsed.result;
+  const envelope = parsed.value;
+  const { browser, extensionVersion } = envelope;
+
+  const { rows, blocked, skipped } = collectRows(envelope, device.deviceId, now);
 
   try {
     if (rows.size > 0) await store.upsertUsage([...rows.values()]);
@@ -122,18 +155,14 @@ export async function handleHeartbeat(input: HeartbeatInput): Promise<HeartbeatR
       last_seen_at: now.toISOString(),
       browser,
       extension_version: extensionVersion,
-      ...(envelope.data.siteAccess === undefined ? {} : { site_access: envelope.data.siteAccess }),
+      ...(envelope.siteAccess === undefined ? {} : { site_access: envelope.siteAccess }),
     });
   } catch {
     return fail(500, "server_error");
   }
 
   input.log({ accepted: rows.size, skipped });
-  try {
-    const parsed = OtherUsageSchema.safeParse(await store.otherUsage(device.deviceId));
-    if (parsed.success) return { status: 200, body: { rulesVersion: device.rulesVersion, otherUsage: parsed.data } };
-  } catch {
-    // optional field: the heartbeat still succeeds without it
-  }
+  const otherUsage = await optionalOtherUsage(store, device.deviceId);
+  if (otherUsage) return { status: 200, body: { rulesVersion: device.rulesVersion, otherUsage } };
   return { status: 200, body: { rulesVersion: device.rulesVersion } };
 }

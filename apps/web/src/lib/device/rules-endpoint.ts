@@ -21,6 +21,40 @@ export type RulesResult = {
 const HEADERS = { "Cache-Control": "no-store" };
 const fail = (status: 401 | 500, error: string): RulesResult => ({ status, body: { error }, headers: HEADERS });
 
+type OverrideRow = { familyId: string | null; domain: string; category: Category };
+
+/** Family rows win over global rows; at most MAX_RULE_DOMAINS keys, family keys first. */
+function capOverrides(rows: OverrideRow[]): Record<string, Category> {
+  const overrides: Record<string, Category> = {};
+  for (const row of rows) if (row.familyId === null) overrides[row.domain] = row.category;
+  for (const row of rows) if (row.familyId !== null) overrides[row.domain] = row.category;
+
+  const capped: Record<string, Category> = {};
+  const mergedKeys = [
+    ...rows.filter((r) => r.familyId !== null).map((r) => r.domain),
+    ...rows.filter((r) => r.familyId === null).map((r) => r.domain),
+  ];
+  let count = 0;
+  for (const key of new Set(mergedKeys)) {
+    if (count >= MAX_RULE_DOMAINS) break;
+    const category = overrides[key];
+    if (category !== undefined) {
+      capped[key] = category;
+      count++;
+    }
+  }
+  return capped;
+}
+
+async function optionalOtherUsage(store: RulesStore, deviceId: string): Promise<OtherUsage | undefined> {
+  try {
+    const parsed = OtherUsageSchema.safeParse(await store.otherUsage(deviceId));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function handleRules({ authorization, store }: RulesInput): Promise<RulesResult> {
   const match = /^bearer (\S+)$/i.exec(authorization ?? "");
   if (!match) return fail(401, "unauthorized");
@@ -32,24 +66,7 @@ export async function handleRules({ authorization, store }: RulesInput): Promise
     const rules = await store.listRules(child.childId);
     const rows = await store.listCategoryOverrides(child.familyId);
     const limits = await store.listLimits(child.childId);
-    const overrides: Record<string, Category> = {};
-    for (const row of rows) if (row.familyId === null) overrides[row.domain] = row.category;
-    for (const row of rows) if (row.familyId !== null) overrides[row.domain] = row.category;
-
-    const capped: Record<string, Category> = {};
-    const mergedKeys = [
-      ...rows.filter((r) => r.familyId !== null).map((r) => r.domain),
-      ...rows.filter((r) => r.familyId === null).map((r) => r.domain),
-    ];
-    let count = 0;
-    for (const key of new Set(mergedKeys)) {
-      if (count >= MAX_RULE_DOMAINS) break;
-      const category = overrides[key];
-      if (category !== undefined) {
-        capped[key] = category;
-        count++;
-      }
-    }
+    const capped = capOverrides(rows);
 
     const explicit = [...new Set(rules.filter((r) => r.kind === "domain").map((r) => r.value))].sort();
     const expanded = categoryDomains({
@@ -67,13 +84,7 @@ export async function handleRules({ authorization, store }: RulesInput): Promise
       categoryOverrides: capped,
       allowedHours: child.allowedHours,
     });
-    let other: OtherUsage | undefined;
-    try {
-      const parsed = OtherUsageSchema.safeParse(await store.otherUsage(child.deviceId));
-      if (parsed.success) other = parsed.data;
-    } catch {
-      other = undefined;
-    }
+    const other = await optionalOtherUsage(store, child.deviceId);
     return { status: 200, body: other ? { ...body, otherUsage: other } : body, headers: HEADERS };
   } catch {
     return fail(500, "server_error");
