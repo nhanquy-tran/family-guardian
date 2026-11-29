@@ -12,7 +12,13 @@ export function isValidTimezone(value: unknown): value is string {
   }
 }
 
-// RLS limits the update to the caller's family.
+/** The API rejects an UPDATE without a WHERE clause (pg_safeupdate), so updates name the family RLS lets the caller read. */
+async function callerFamilyId(client: SupabaseClient): Promise<string | null> {
+  const { data, error } = await client.from("parents").select("family_id").maybeSingle();
+  if (error || !data) return null;
+  return (data as { family_id: string }).family_id;
+}
+
 export async function saveDigestSettings(
   client: SupabaseClient,
   input: { frequency: unknown; hour: unknown; timezone: unknown },
@@ -28,9 +34,12 @@ export async function saveDigestSettings(
   ) {
     return { ok: false, error: "invalid" };
   }
+  const familyId = await callerFamilyId(client);
+  if (!familyId) return { ok: false, error: "failed" };
   const { data, error } = await client
     .from("families")
     .update({ digest_frequency: frequency, digest_hour: hour, timezone, timezone_known: true })
+    .eq("id", familyId)
     .select("id");
   if (error || !data || data.length === 0) return { ok: false, error: "failed" };
   return { ok: true };
@@ -46,7 +55,13 @@ export type WeeklyReportLoadResult = { ok: true; enabled: boolean } | { ok: fals
 
 export async function saveWeeklyReportSetting(client: SupabaseClient, enabled: unknown): Promise<WeeklyReportSaveResult> {
   if (typeof enabled !== "boolean") return { ok: false, error: "invalid" };
-  const { data, error } = await client.from("families").update({ weekly_report_enabled: enabled }).select("id");
+  const familyId = await callerFamilyId(client);
+  if (!familyId) return { ok: false, error: "failed" };
+  const { data, error } = await client
+    .from("families")
+    .update({ weekly_report_enabled: enabled })
+    .eq("id", familyId)
+    .select("id");
   if (error || !data || data.length === 0) return { ok: false, error: "failed" };
   return { ok: true };
 }
