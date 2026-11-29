@@ -50,6 +50,11 @@ test.describe("stage rules-applied: block rules, daily limit and allowed hours f
     await page.goto("/dashboard/categories");
     await expect(page.getByText("coolmathgames.com").first()).toBeVisible();
     await shot("categories");
+    // The checked-site panel renders server-side code paths the plain list does not (#212 failed only here).
+    await page.goto("/dashboard/categories?domain=coolmathgames.com");
+    await expect(page.getByLabel("Category of coolmathgames.com")).toContainText("Games");
+    await expect(page.getByRole("button", { name: /Reset coolmathgames\.com to built-in/ })).toBeVisible();
+    await shot("categories-checked");
   });
 
   test("overview after the rules reflects the capped usage", async ({ page, shot, fixture }) => {

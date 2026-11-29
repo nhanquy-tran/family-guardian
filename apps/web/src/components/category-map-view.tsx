@@ -2,7 +2,8 @@ import { CATEGORIES, type Category } from "@fg/shared";
 import type { ReactElement } from "react";
 import type { MapRow } from "../lib/category-map";
 import { ActionForm } from "./action-form";
-import { CategoryMapTable, categoryLabel } from "./category-map-table";
+import { categoryLabel } from "../lib/category-label";
+import { CategoryMapTable } from "./category-map-table";
 import { alertError, buttonDanger, buttonPrimary, buttonSecondary, card, cardTitle, input, pageTitle, pillAccent } from "./ui";
 
 type FormAction = (formData: FormData) => void | Promise<void>;
