@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { MapRow } from "../lib/category-map";
+import { filterRows, valueOf } from "./category-map-table";
 import { CategoryMapView, type CategoryMapViewProps } from "./category-map-view";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,6 +83,25 @@ describe("CategoryMapView", () => {
     const failed = render({ rows: null });
     expect(failed).toMatch(/could not be loaded/i);
     expect(failed).not.toContain("<table");
+  });
+
+  it("Filtering by search and category", () => {
+    const rows = [CHANGED, ROBLOX];
+    expect(filterRows(rows, "", "all")).toHaveLength(2);
+    expect(filterRows(rows, " VNEX ", "all").map((r) => r.domain)).toEqual(["vnexpress.net"]);
+    expect(filterRows(rows, "", "games").map((r) => r.domain)).toEqual(["roblox.com"]);
+    expect(filterRows(rows, "roblox", "education")).toEqual([]);
+    const seen: string[] = [];
+    valueOf((v) => seen.push(v))({ target: { value: "games" } });
+    expect(seen).toEqual(["games"]);
+  });
+
+  it("Visited rows and covered subdomains are labelled", () => {
+    const sub: MapRow = { ...CHANGED, domain: "m.vnexpress.net", visited: true };
+    const html = text(render({ rows: [sub], checked: sub }));
+    expect(html).toContain("visited this week");
+    expect(html).toContain("your change applies to all of vnexpress.net");
+    expect(html).toContain("Built-in: News");
   });
 
   it("Design tokens and width", () => {

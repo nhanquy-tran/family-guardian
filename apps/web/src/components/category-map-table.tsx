@@ -9,12 +9,22 @@ export const categoryLabel = (c: Category): string => c.charAt(0).toUpperCase() 
 
 const SOURCE_LABEL: Record<MapSource, string> = { "built-in": "Built-in", family: "Your change", unlisted: "Not in the list" };
 
+/** Turns an input or select change into its value, for useState setters. */
+export const valueOf =
+  (set: (value: string) => void) =>
+  (event: { target: { value: string } }): void =>
+    set(event.target.value);
+
+export function filterRows(rows: MapRow[], query: string, category: string): MapRow[] {
+  const q = query.trim().toLowerCase();
+  return rows.filter((r) => (category === "all" || r.category === category) && (!q || r.domain.includes(q)));
+}
+
 /** Searchable mapping table; renders every row on the server so it works without JavaScript. */
 export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<"all" | Category>("all");
-  const q = query.trim().toLowerCase();
-  const shown = rows.filter((r) => (category === "all" || r.category === category) && (!q || r.domain.includes(q)));
+  const [category, setCategory] = useState("all");
+  const shown = filterRows(rows, query, category);
 
   return (
     <div className="space-y-3">
@@ -22,14 +32,14 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={valueOf(setQuery)}
           placeholder="Search a website"
           aria-label="Search a website"
           className={input}
         />
         <select
           value={category}
-          onChange={(e) => setCategory(e.target.value as "all" | Category)}
+          onChange={valueOf(setCategory)}
           aria-label="Filter by category"
           className={input}
         >
