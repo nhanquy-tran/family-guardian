@@ -1,7 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { deviceLabel, deviceStatus, formatLastSeen } from "./status";
+import { deviceActivity, deviceLabel, deviceStatus, formatLastSeen } from "./status";
 
 const now = new Date("2026-11-17T10:00:00Z");
+
+describe("deviceActivity", () => {
+  it("Three states", () => {
+    const at = (iso: string | null) => deviceActivity(iso, now);
+    expect([
+      at("2026-11-17T09:59:00Z"),
+      at("2026-11-17T09:57:00Z"),
+      at("2026-11-17T09:45:00.001Z"),
+      at("2026-11-17T09:45:00Z"),
+      at(null),
+    ]).toEqual(["active", "idle", "idle", "offline", "offline"]);
+  });
+});
 
 describe("deviceStatus", () => {
   it("seen recently is online", () => {

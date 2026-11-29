@@ -58,7 +58,7 @@ export function ChildrenList({
                 <button type="submit" className={buttonPrimary}>Rename</button>
               </ActionForm>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <a href={`/dashboard/children/${encodeURIComponent(child.id)}/rules`} className={LINK}>Block sites</a>
+                <a href={`/dashboard/children/${encodeURIComponent(child.id)}/rules`} className={LINK}>Rules &amp; limits</a>
                 <a href={`/dashboard/children/${encodeURIComponent(child.id)}/homework`} className={LINK}>Homework</a>
                 <a href={`/dashboard/children?confirmDelete=${encodeURIComponent(child.id)}`} className={LINK}>Delete</a>
               </div>

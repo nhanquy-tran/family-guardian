@@ -88,7 +88,7 @@ test.describe("parent write flows on the onboarded family", () => {
     expect(before.domains).toEqual([]);
 
     await page.goto(`/dashboard/children/${NOAH}/rules`);
-    await expect(page.getByRole("heading", heading("Block sites for Noah"))).toBeVisible();
+    await expect(page.getByRole("heading", heading("Rules & limits for Noah"))).toBeVisible();
     await expect(page.getByText("No sites blocked")).toBeVisible();
     await page.getByRole("textbox", { name: "Domain to block" }).fill("https://www.TikTok.com/@x");
     await page.getByRole("button", { name: "Block domain" }).click();

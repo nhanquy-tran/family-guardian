@@ -1,8 +1,11 @@
 import { ActionForm } from "./action-form";
 import Link from "next/link";
 import { type ChildDevices, deviceErrorMessage } from "../lib/devices/devices";
-import { browserLabel, deviceLabel, deviceStatus, formatLastSeen } from "../lib/devices/status";
-import { alertError, buttonDanger, buttonSecondary, card, cardTitle, input, pillGreen, pillGrey } from "./ui";
+import { browserLabel, deviceActivity, deviceLabel, formatLastSeen } from "../lib/devices/status";
+import { alertError, buttonDanger, buttonSecondary, card, cardTitle, input, pillAmber, pillGreen, pillGrey } from "./ui";
+
+const STATUS_TEXT = { active: "Active now", idle: "Not active", offline: "Offline" } as const;
+const STATUS_PILL = { active: pillGreen, idle: pillGrey, offline: pillAmber } as const;
 
 export type DeviceListProps = {
   groups: ChildDevices[];
@@ -36,13 +39,13 @@ export function DeviceList({ groups, now, error, confirmRemoveId, renameAction, 
             </p>
           )}
           {child.devices.map((device) => {
-            const status = deviceStatus(device.last_seen_at, now);
+            const status = deviceActivity(device.last_seen_at, now);
             return (
               <div key={device.id} className={`${card} space-y-2`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{deviceLabel(device)}</span>
-                  <span data-status={status} className={status === "online" ? pillGreen : pillGrey}>
-                    {status === "online" ? "Online" : "Offline"}
+                  <span data-status={status} className={STATUS_PILL[status]}>
+                    {STATUS_TEXT[status]}
                   </span>
                 </div>
                 <p className="text-sm text-ink-2">
