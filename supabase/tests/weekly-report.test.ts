@@ -73,6 +73,25 @@ describe("weekly report migration", () => {
     expect(rows.find((r) => r.child_id === two.childId)?.seconds ?? 0).toBe(0);
   });
 
+  it("sums every device of a requested child from the start instant, and only requested children", async () => {
+    const mia = await seedChild(db, a.familyId, "Mia two browsers");
+    const secondDevice = await scalar<string>(
+      db,
+      "insert into devices (child_id, token_hash, browser, os) values ($1, 'hash-weekly-second', 'firefox', 'Windows') returning id",
+      [mia.childId],
+    );
+    const other = await seedChild(db, b.familyId, "Other family");
+    await addUsage(db, mia.deviceId, "2026-11-09T00:00:00Z", "example.com", 40);
+    await addUsage(db, secondDevice, "2026-11-09T00:00:00Z", "example.com", 20);
+    await addUsage(db, other.deviceId, "2026-11-10T00:00:00Z", "example.com", 50);
+
+    const res = await totals(db, "service", [mia.childId], "2026-11-09T00:00:00Z", "2026-11-16T00:00:00Z");
+    expect(res.ok && res.rows).toEqual([{ child_id: mia.childId, seconds: 60 }]);
+
+    const none = await totals(db, "service", [], "2026-11-09T00:00:00Z", "2026-11-16T00:00:00Z");
+    expect(none.ok && none.rows).toEqual([]);
+  });
+
   it("Totals are not callable by parents", async () => {
     const { childId } = await seedChild(db, a.familyId, "Zed");
     for (const role of ["anon", { parent: a.userId }] as const) {

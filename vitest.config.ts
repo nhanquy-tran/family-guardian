@@ -16,10 +16,10 @@ export default defineConfig({
       reporter: ["text-summary", "json-summary"],
       thresholds: {
         autoUpdate: (value: number) => Math.floor(value),
-        lines: 91,
-        branches: 85,
+        lines: 93,
+        branches: 88,
         "packages/shared/src/**": { lines: 99, branches: 91 },
-        "apps/web/src/lib/**": { lines: 92, branches: 83 },
+        "apps/web/src/lib/**": { lines: 97, branches: 90 },
         "apps/web/src/components/**": { lines: 98, branches: 96 },
         "apps/web/src/app/**": { lines: 83, branches: 86 },
         "apps/extension/**": { lines: 89, branches: 83 },
