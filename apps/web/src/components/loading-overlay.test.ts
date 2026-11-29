@@ -80,7 +80,7 @@ describe("ActionForm", () => {
       "children-list.tsx",
       "homework-settings-view.tsx",
       "device-list.tsx",
-      "category-overrides-view.tsx",
+      "category-map-view.tsx",
       "weekly-report-form.tsx",
       "daily-limits-card.tsx",
     ];

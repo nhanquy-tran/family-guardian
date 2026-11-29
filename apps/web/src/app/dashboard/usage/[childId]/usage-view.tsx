@@ -1,5 +1,6 @@
 import {
   buildTimeline,
+  categorize,
   CATEGORIES,
   summarizeDay,
   summarizeWeek,
@@ -15,7 +16,7 @@ import {
   type UsageResult,
   type UsageView as View,
 } from "../../../../lib/usage";
-import { alertError, card, cardTitle } from "../../../../components/ui";
+import { alertError, card, cardTitle, pillGrey } from "../../../../components/ui";
 
 const label = (c: Category) => c.charAt(0).toUpperCase() + c.slice(1);
 const emptyCategories = () => Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
@@ -34,7 +35,7 @@ function Legend({ byCategory }: { byCategory: Record<Category, number> }) {
   );
 }
 
-function Sites({ sites }: { sites: SiteSummary[] }) {
+function Sites({ sites, overrides }: { sites: SiteSummary[]; overrides: Readonly<Record<string, Category>> }) {
   return (
     <section className={card}>
       <h2 className={cardTitle}>Top sites</h2>
@@ -45,6 +46,7 @@ function Sites({ sites }: { sites: SiteSummary[] }) {
           {sites.map((s) => (
             <li key={s.domain} className="flex flex-wrap gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{s.domain}</span>
+              <span className={pillGrey}>{label(categorize(s.domain, overrides))}</span>
               <span>{formatDuration(s.seconds)}</span>
               <span className="w-10 text-right">{s.share} %</span>
               <a href={`/dashboard/categories?domain=${encodeURIComponent(s.domain)}`} className="text-accent-ink underline">
@@ -103,7 +105,7 @@ export function UsageView({
           ))}
         </ul>
         <Legend byCategory={byCategory} />
-        <Sites sites={week.topSites} />
+        <Sites sites={week.topSites} overrides={result.overrides} />
       </div>
     );
   }
@@ -140,7 +142,7 @@ export function UsageView({
           <span>24:00</span>
         </div>
       </section>
-      <Sites sites={day.topSites} />
+      <Sites sites={day.topSites} overrides={result.overrides} />
     </div>
   );
 }

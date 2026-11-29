@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe("saveAction", () => {
   it("upserts the override for the parent's family", async () => {
-    expect(await redirectOf(() => saveAction(form({ domain: "https://www.Roblox.com/games", category: "games" })))).toBe(PATH);
+    expect(await redirectOf(() => saveAction(form({ domain: "https://www.Roblox.com/games", category: "games" })))).toBe(`${PATH}?domain=roblox.com&to=games`);
     expect(state.fake.writes()).toEqual([
       {
         table: "domain_categories",
@@ -54,6 +54,17 @@ describe("saveAction", () => {
     state.fake = fakeSupabase(anonymous, null);
     expect(await redirectOf(() => saveAction(form({ domain: "roblox.com", category: "games" })))).toBe(`${PATH}?error=failed`);
     expect(state.fake.writes()).toHaveLength(0);
+  });
+});
+
+describe("saveAction confirmation", () => {
+  it("Actions confirm the change", async () => {
+    expect(await redirectOf(() => saveAction(form({ domain: "vnexpress.net", category: "education", from: "news" })))).toBe(
+      `${PATH}?domain=vnexpress.net&from=news&to=education`,
+    );
+    expect(await redirectOf(() => saveAction(form({ domain: "vnexpress.net", category: "education", from: "music" })))).toBe(
+      `${PATH}?domain=vnexpress.net&to=education`,
+    );
   });
 });
 
