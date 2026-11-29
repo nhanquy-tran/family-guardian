@@ -102,6 +102,8 @@ describe("ChildrenList markup", () => {
     expect(buttons(html, "Add child")).toHaveLength(1);
     expect(buttons(html, "Rename")).toHaveLength(2);
     expect(links(html, "Delete")).toHaveLength(2);
+    expect(links(html, "Rules &amp; limits")).toHaveLength(2);
+    expect(html).not.toContain("Block sites");
     expect(buttons(html, "Pair a device")).toHaveLength(2);
     const nameInputs = [...html.matchAll(/<input[^>]*name="name"[^>]*>/g)].map((m) => m[0]);
     expect(nameInputs).toHaveLength(3);

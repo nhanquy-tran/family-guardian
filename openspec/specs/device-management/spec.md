@@ -104,13 +104,14 @@ A fixed `now` of `2026-11-17T10:00:00Z` is used in web tests.
 - **AND** the other four return `null`
 
 ### Requirement: Devices page markup
-`DeviceList` SHALL show, per child, the child's name and for each device its label, browser, OS, extension version (`"unknown"` when null), last seen text and a status badge with `data-status` and text `Online` or `Offline`; a rename form and a Remove link; a remove confirmation panel only for the device chosen with `confirmRemoveId`; and for a child without devices the text "No devices yet" with a link to `/dashboard/children`. It SHALL show the message for a given error code.
+`DeviceList` SHALL show per child its name, and per device its label, browser, OS, extension version (`unknown` when null), last seen text and a status badge from `deviceActivity` (`data-status` `active` "Active now", `idle` "Not active", `offline` "Offline"); a rename form and a Remove link; a confirmation panel for `confirmRemoveId`; "No devices yet" with a link to `/dashboard/children`; and the message for an error code.
 
 #### Scenario: Online and offline devices rendered
-- **GIVEN** child "Lan" with device A (`name` null, `chrome`, `Windows`, version `0.1.0`, last seen `09:58:00Z`) and device B (`name` "Old PC", `edge`, `Windows`, version null, last seen `09:50:00Z`) (`device-list.test.ts`)
+- **GIVEN** child "Lan" with device A (`name` null, `chrome`, `Windows`, version `0.1.0`, last seen `09:58:00Z`) device B (`name` "Old PC", `edge`, `Windows`, version null, last seen `09:50:00Z`) and device C (`name` "Spare", `firefox`, `Windows`, version `0.3.0`, last seen `09:40:00Z`) (`device-list.test.ts`)
 - **WHEN** `DeviceList` is rendered with `now` 10:00:00Z
 - **THEN** the markup contains "Lan", "Chrome on Windows", "0.1.0", "2 min ago", "Old PC", "unknown", "10 min ago"
-- **AND** it contains one `data-status="online"` with text "Online" and one `data-status="offline"` with text "Offline"
+- **AND** it contains one `data-status="active"` with text "Active now", one `data-status="idle"` with text "Not active" and one `data-status="offline"` with text "Offline"
+- **AND** it does not contain the text "Online"
 
 #### Scenario: Rename and remove controls
 - **WHEN** `DeviceList` is rendered with one device `d1` (`device-list.test.ts`)
@@ -196,3 +197,11 @@ The device list SHALL show the browser of a `firefox` device as "Firefox".
 - **GIVEN** a child with one `chrome` and one `firefox` device (`device-list.test.ts`)
 - **WHEN** `DeviceList` is rendered
 - **THEN** the markup contains both `Chrome` and `Firefox`
+
+### Requirement: Device activity badge
+`deviceActivity(lastSeenAt, now)` SHALL return `active` when `deviceStatus` is `online`, `idle` when `lastSeenAt` is under 15 minutes before `now` (the offline-alert window), and `offline` otherwise or when never seen.
+
+#### Scenario: Three states
+File: `apps/web/src/lib/devices/status.test.ts`
+- **WHEN** `deviceActivity` is called with now `2026-11-17T10:00:00Z` and last seen `09:59:00Z`, `09:57:00Z`, `09:45:00.001Z`, `09:45:00Z` and null
+- **THEN** it returns `active`, `idle`, `idle`, `offline` and `offline`

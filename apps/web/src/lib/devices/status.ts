@@ -5,6 +5,15 @@ export function deviceStatus(lastSeenAt: string | null, now: Date): "online" | "
   return now.getTime() - new Date(lastSeenAt).getTime() < ONLINE_THRESHOLD_MS ? "online" : "offline";
 }
 
+/** The offline-alert window (find_offline_devices): before it a quiet browser is only "Not active". */
+export const OFFLINE_AFTER_MS = 15 * 60_000;
+
+export function deviceActivity(lastSeenAt: string | null, now: Date): "active" | "idle" | "offline" {
+  if (deviceStatus(lastSeenAt, now) === "online") return "active";
+  if (lastSeenAt === null) return "offline";
+  return now.getTime() - new Date(lastSeenAt).getTime() < OFFLINE_AFTER_MS ? "idle" : "offline";
+}
+
 export function formatLastSeen(lastSeenAt: string | null, now: Date): string {
   if (lastSeenAt === null) return "Never";
   const seconds = (now.getTime() - new Date(lastSeenAt).getTime()) / 1000;

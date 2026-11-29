@@ -10,7 +10,7 @@ const test = stageTest("rules-applied");
 test.describe("stage rules-applied: block rules, daily limit and allowed hours for Leo", () => {
   test("rules page shows the blocked site and category, the games limit and the hours", async ({ page, shot }) => {
     await page.goto(`/dashboard/children/${LEO}/rules`);
-    await expect(page.getByRole("heading", heading("Block sites for Leo"))).toBeVisible();
+    await expect(page.getByRole("heading", heading("Rules & limits for Leo"))).toBeVisible();
     const rules = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Remove" }) });
     await expect(rules).toHaveCount(2);
     const rule = (kind: string, value: string) =>

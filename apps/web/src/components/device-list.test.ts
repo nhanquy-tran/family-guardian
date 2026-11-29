@@ -77,16 +77,20 @@ describe("DeviceList", () => {
             extension_version: null,
             last_seen_at: "2026-11-17T09:50:00Z",
           }),
+          device({ id: "c", name: "Spare", browser: "firefox", extension_version: "0.3.0", last_seen_at: "2026-11-17T09:40:00Z" }),
         ],
       },
     ]);
     for (const text of ["Lan", "Chrome on Windows", "0.1.0", "2 min ago", "Old PC", "unknown", "10 min ago"]) {
       expect(html).toContain(text);
     }
-    expect(count(html, 'data-status="online"')).toBe(1);
+    expect(count(html, 'data-status="active"')).toBe(1);
+    expect(count(html, 'data-status="idle"')).toBe(1);
     expect(count(html, 'data-status="offline"')).toBe(1);
-    expect(html).toMatch(/data-status="online"[^>]*>\s*Online\s*</);
+    expect(html).toMatch(/data-status="active"[^>]*>\s*Active now\s*</);
+    expect(html).toMatch(/data-status="idle"[^>]*>\s*Not active\s*</);
     expect(html).toMatch(/data-status="offline"[^>]*>\s*Offline\s*</);
+    expect(html).not.toContain("Online");
   });
 
   it("rename and remove controls", () => {

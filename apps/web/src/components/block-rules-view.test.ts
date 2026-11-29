@@ -32,6 +32,21 @@ describe("BlockRulesView", () => {
     expect(select).not.toBeNull();
     const values = [...select![0].matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]);
     expect(values).toEqual([...CATEGORIES]);
+    const labels = [...select![0].matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
+    expect(labels).toEqual(CATEGORIES.map((c) => c.charAt(0).toUpperCase() + c.slice(1)));
+  });
+
+  it("Example sites per category", () => {
+    const html = render();
+    expect(html).toContain("Rules &amp; limits for Minh");
+    const games = /<li[^>]*data-category="games"[^>]*>([\s\S]*?)<\/li>/.exec(html)?.[1] ?? "";
+    expect(games).toContain("Games");
+    expect(games).toContain("roblox.com");
+    for (const c of CATEGORIES) {
+      const item = new RegExp(`<li[^>]*data-category="${c}"[^>]*>([\\s\\S]*?)<\\/li>`).exec(html)?.[1] ?? "";
+      expect((item.match(/<code/g) ?? []).length, c).toBeLessThanOrEqual(4);
+    }
+    expect(html).toContain('href="/dashboard/categories"');
   });
 
   it("Listing failure is not shown as empty", () => {
