@@ -32,6 +32,16 @@ describe("kindOf", () => {
     expect(kindOf("package-lock.json", "{}", "{ }")).toBe("runtime");
     expect(kindOf(".github/workflows/e2e.yml", "a", "b")).toBe("runtime");
     expect(kindOf("tools/ci/classify-change.mjs", "a", "b")).toBe("other");
+    expect(kindOf(".claude/agents/x.md", "a", "b")).toBe("docs");
+    expect(kindOf(".github/workflows/ci.yml", "a", "b")).toBe("other");
+    expect(kindOf("eslint.config.mjs", "a", "b")).toBe("other");
+    expect(kindOf("vitest.config.ts", "a", "b")).toBe("other");
+  });
+
+  it("unknown paths count as runtime (fail safe)", () => {
+    expect(kindOf(".nvmrc", "22", "24")).toBe("runtime");
+    expect(kindOf("turbo.json", "{}", "{ }")).toBe("runtime");
+    expect(kindOf("scripts/build.sh", "a", "b")).toBe("runtime");
   });
 });
 

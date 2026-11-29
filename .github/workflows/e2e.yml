@@ -52,6 +52,8 @@ jobs:
         with:
           ignore-scripts: "true"
       - id: decide
+        # pipefail: a crash of the classifier must fail this step, so e2e runs (fail safe).
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.head_ref }}
@@ -62,13 +64,13 @@ jobs:
             if git merge-base --is-ancestor "$sha" HEAD 2>/dev/null; then LAST="$sha"; break; fi
           done
           BASE="${LAST:-$(git merge-base "origin/$BASE_REF" HEAD)}"
-          echo "Compared with ${LAST:+the last passing e2e }$BASE" >> "$GITHUB_STEP_SUMMARY"
+          echo "Compared with ${LAST:+the last successful e2e workflow at }$BASE" >> "$GITHUB_STEP_SUMMARY"
           node tools/ci/classify-change.mjs "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
 
   e2e:
     needs: classify
-    # Fail safe: run when classify did not run (main, nightly, manual) or failed.
-    if: always() && (needs.classify.result != 'success' || needs.classify.outputs.e2e == 'true')
+    # Fail safe: run unless classify succeeded and said false (main, nightly and manual runs have no classify).
+    if: always() && (needs.classify.result != 'success' || needs.classify.outputs.e2e != 'false')
     # Playwright 1.56 cannot install Chromium on ubuntu-latest (26.04) (#134).
     runs-on: ubuntu-24.04
     timeout-minutes: 20

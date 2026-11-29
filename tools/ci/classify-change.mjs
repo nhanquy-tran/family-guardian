@@ -10,6 +10,8 @@ import { transformSync } from "esbuild";
 const CODE = /\.(ts|tsx|js|mjs|cjs|jsx)$/;
 const LOADER = { ts: "ts", tsx: "tsx", js: "js", mjs: "js", cjs: "js", jsx: "jsx" };
 const RUNTIME_CONFIG = /^(package\.json|package-lock\.json|tsconfig[^/]*\.json|\.github\/workflows\/e2e\.yml|\.github\/actions\/)/;
+// Paths known not to affect the dashboard run; anything else unknown counts as runtime (fail safe).
+const NOT_RUNTIME = /^(tools\/|\.claude\/|\.factory\/|\.github\/|eslint\.config\.[cm]?js$|vitest\.config\.ts$|\.gitignore$|\.gitattributes$|LICENSE$)/;
 
 function stripped(path, code) {
   const ext = path.slice(path.lastIndexOf(".") + 1);
@@ -32,7 +34,7 @@ export function kindOf(path, before, after) {
       return "runtime";
     }
   }
-  return "other";
+  return NOT_RUNTIME.test(path) ? "other" : "runtime";
 }
 
 export function decide(kinds) {
