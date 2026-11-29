@@ -63,33 +63,35 @@ function keepBlocked(raw: unknown, now: number): { at: string; domain: string } 
 type Device = { deviceId: string; rulesVersion: number };
 type Envelope = ReturnType<typeof HeartbeatEnvelope.parse>;
 type BlockedRow = { device_id: string; at: string; domain: string };
+type Step<T> = { ok: true; value: T } | { ok: false; result: HeartbeatResult };
+const stop = (status: Parameters<typeof fail>[0], error: string): Step<never> => ({ ok: false, result: fail(status, error) });
 
-async function authenticate(authorization: string | null, store: HeartbeatStore): Promise<Device | HeartbeatResult> {
+async function authenticate(authorization: string | null, store: HeartbeatStore): Promise<Step<Device>> {
   const match = /^bearer (\S+)$/i.exec(authorization ?? "");
-  if (!match) return fail(401, "unauthorized");
+  if (!match) return stop(401, "unauthorized");
   let device: Device | null;
   try {
     device = await store.findDevice(hashDeviceToken(match[1]));
   } catch {
-    return fail(500, "server_error");
+    return stop(500, "server_error");
   }
-  return device ?? fail(401, "unauthorized");
+  return device ? { ok: true, value: device } : stop(401, "unauthorized");
 }
 
-function parseEnvelope(rawBody: string): Envelope | HeartbeatResult {
+function parseEnvelope(rawBody: string): Step<Envelope> {
   let json: unknown;
   try {
     json = JSON.parse(rawBody);
   } catch {
-    return fail(400, "invalid_request");
+    return stop(400, "invalid_request");
   }
   const envelope = HeartbeatEnvelope.safeParse(json);
-  if (!envelope.success) return fail(400, "invalid_request");
+  if (!envelope.success) return stop(400, "invalid_request");
   const blockedCount = envelope.data.blocked?.length ?? 0;
   if (envelope.data.entries.length > MAX_HEARTBEAT_ENTRIES || blockedCount > MAX_BLOCKED_ATTEMPTS) {
-    return fail(413, "too_many_entries");
+    return stop(413, "too_many_entries");
   }
-  return envelope.data;
+  return { ok: true, value: envelope.data };
 }
 
 function collectRows(envelope: Envelope, deviceId: string, now: Date) {
@@ -132,16 +134,16 @@ async function optionalOtherUsage(store: HeartbeatStore, deviceId: string): Prom
   return undefined;
 }
 
-const isResult = (value: object): value is HeartbeatResult => "status" in value && "body" in value;
-
 export async function handleHeartbeat(input: HeartbeatInput): Promise<HeartbeatResult> {
   const { store, now } = input;
 
-  const device = await authenticate(input.authorization, store);
-  if (isResult(device)) return device;
+  const auth = await authenticate(input.authorization, store);
+  if (!auth.ok) return auth.result;
+  const device = auth.value;
 
-  const envelope = parseEnvelope(input.rawBody);
-  if (isResult(envelope)) return envelope;
+  const parsed = parseEnvelope(input.rawBody);
+  if (!parsed.ok) return parsed.result;
+  const envelope = parsed.value;
   const { browser, extensionVersion } = envelope;
 
   const { rows, blocked, skipped } = collectRows(envelope, device.deviceId, now);
