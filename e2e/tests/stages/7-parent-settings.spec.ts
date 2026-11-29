@@ -263,14 +263,8 @@ test.describe("more parent write flows on the onboarded family", () => {
     expect((await deviceRules(request, deviceToken)).categoryOverrides).not.toHaveProperty("vnexpress.net");
   });
 
-  // Known bug: saveDigestSettings and saveWeeklyReportSetting send an UPDATE on families without a WHERE clause, which
-  // Supabase's pg_safeupdate rejects ("UPDATE requires a WHERE clause"), so the page shows ?error=failed. Remove
-  // test.fail once the settings save filters by family.
-  const SAFEUPDATE_BUG = "settings save is an UPDATE without WHERE, rejected by pg_safeupdate";
-
   test.describe("digest", () => {
     test("Valid save", async ({ page, shot }) => {
-      test.fail(true, SAFEUPDATE_BUG);
       await page.goto("/dashboard/settings");
       const digest = page.locator("form").filter({ hasText: "E-mail digest" });
       await expect(digest.getByRole("radio", { name: "Daily" })).toBeChecked();
@@ -289,7 +283,6 @@ test.describe("more parent write flows on the onboarded family", () => {
 
   test.describe("weekly report", () => {
     test("Valid save", async ({ page, shot }) => {
-      test.fail(true, SAFEUPDATE_BUG);
       also("Form rendering");
       await page.goto("/dashboard/settings");
       const report = page.locator("form").filter({ has: page.getByRole("checkbox", { name: "Weekly report" }) });
