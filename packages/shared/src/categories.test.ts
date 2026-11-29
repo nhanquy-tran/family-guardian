@@ -138,3 +138,21 @@ describe("Public API from the shared package", () => {
     expect(entry.categorize("roblox.com")).toBe("games");
   });
 });
+
+describe("School hosts default to education", () => {
+  it("School hosts are education", () => {
+    for (const host of ["vinschool.edu.vn", "lms.vinschool.edu.vn", "mit.edu", "unsw.edu.au"]) {
+      expect(categorize(host), host).toBe("education");
+    }
+  });
+
+  it("Not every edu-like host", () => {
+    for (const host of ["education.com", "edu.example.com", "school.edu.games"]) {
+      expect(categorize(host), host).toBe("other");
+    }
+  });
+
+  it("Overrides still win", () => {
+    expect(categorize("vinschool.edu.vn", { "vinschool.edu.vn": "games" })).toBe("games");
+  });
+});
