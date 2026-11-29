@@ -3,9 +3,9 @@
 import { CATEGORIES, type Category } from "@fg/shared";
 import { useState, type ReactElement } from "react";
 import type { MapRow, MapSource } from "../lib/category-map";
+import { categoryLabel } from "../lib/category-label";
 import { input, pillAccent, pillGrey, table, td, th } from "./ui";
 
-export const categoryLabel = (c: Category): string => c.charAt(0).toUpperCase() + c.slice(1);
 
 const SOURCE_LABEL: Record<MapSource, string> = { "built-in": "Built-in", family: "Your change", unlisted: "Not in the list" };
 
