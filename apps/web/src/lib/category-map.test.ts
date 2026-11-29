@@ -119,3 +119,13 @@ describe("loadCategoryMap", () => {
     }
   });
 });
+
+describe("School hosts are built-in on the category map", () => {
+  it("Visited school site", () => {
+    expect(describeDomain("vinschool.edu.vn", { globalOverrides: {}, familyOverrides: [], visited: [] })).toMatchObject({
+      category: "education",
+      builtIn: "education",
+      source: "built-in",
+    });
+  });
+});

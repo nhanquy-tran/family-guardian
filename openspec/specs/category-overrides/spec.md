@@ -157,3 +157,11 @@ File: `apps/web/src/app/dashboard/categories/actions.test.ts`
 File: `apps/web/src/components/category-map-view.test.ts`
 - **WHEN** the view's source file is read
 - **THEN** it imports from `./ui` and contains no `w-[`, `min-w-[` or `whitespace-nowrap`
+
+### Requirement: School hosts are built-in on the category map
+`describeDomain` SHALL report a host that the school rule categorises as source `built-in` with built-in category `education`.
+
+#### Scenario: Visited school site
+File: `apps/web/src/lib/category-map.test.ts`
+- **WHEN** `describeDomain("vinschool.edu.vn")` runs with no overrides
+- **THEN** the category and built-in category are `education` and the source is `built-in`

@@ -1,4 +1,4 @@
-import { categorize, SEED_CATEGORIES, type Category } from "@fg/shared";
+import { categorize, isSchoolHost, SEED_CATEGORIES, type Category } from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CategoryOverride } from "./category-overrides";
 
@@ -34,7 +34,8 @@ export function describeDomain(rawDomain: string, input: MapInput, visited = fal
     domain,
     input.familyOverrides.map((o) => ({ ...o, domain: o.domain.toLowerCase() })),
   );
-  const listed = [...Object.keys(SEED_CATEGORIES), ...Object.keys(input.globalOverrides)].some((k) => coveredBy(domain, k));
+  const listed =
+    [...Object.keys(SEED_CATEGORIES), ...Object.keys(input.globalOverrides)].some((k) => coveredBy(domain, k)) || isSchoolHost(domain);
   return {
     domain,
     category: family ? family.category : builtIn,
