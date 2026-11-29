@@ -63,9 +63,33 @@ describe("summarizeRecent", () => {
   });
 });
 
+describe("summarizeRecent edge cases", () => {
+  it("ignores rows and blocks after now, fills missing seconds, sorts ties by name", () => {
+    const s = summarizeRecent({
+      ...base,
+      timeline: [
+        { day: "2026-11-29", minuteOfDay: 560, domains: ["future.example"], seconds: [60] },
+        { day: "2026-11-29", minuteOfDay: 470, domains: ["b.example", "a.example", "gap.example"], seconds: [30, 30] },
+      ],
+      blocks: [
+        { domain: "zeta.example", at: "2026-11-29T01:00:00Z" },
+        { domain: "alpha.example", at: "2026-11-29T01:00:00Z" },
+        { domain: "later.example", at: "2026-11-29T03:00:00Z" },
+      ],
+      devices: [{ browser: "chrome", lastSeenAt: null }],
+    });
+    expect(s.topSites.map((t) => t.domain)).toEqual(["a.example", "b.example", "gap.example"]);
+    expect(s.topSites.find((t) => t.domain === "gap.example")?.seconds).toBe(0);
+    expect(s.activeSeconds).toBe(60);
+    expect(s.blocked.map((b) => b.domain)).toEqual(["alpha.example", "zeta.example"]);
+    expect(s.lastConnection).toBeNull();
+    expect(s.activeNow).toBe(false);
+  });
+});
+
 type Op = [string, unknown[]];
 
-function fakeClient(failOn?: string) {
+function fakeClient(failOn?: string, override: Record<string, unknown[]> = {}) {
   const calls: { target: string; ops: Op[] }[] = [];
   const answers: Record<string, unknown[]> = {
     children: [{ id: "child-1", name: "Max" }],
@@ -73,6 +97,7 @@ function fakeClient(failOn?: string) {
     domain_categories: [],
     block_events: [],
     "rpc:usage_timeline": [],
+    ...override,
   };
   const chain = (target: string) => {
     const call = { target, ops: [] as Op[] };
@@ -112,6 +137,25 @@ describe("loadRecentActivity", () => {
     expect(blocks?.ops).toContainEqual(["in", ["device_id", ["dev-1"]]]);
     for (const c of calls) expect(c.ops.some(([m]) => m === "range"), c.target).toBe(true);
     if (result.status === "ok") expect(result.children[0]?.lastConnection?.browser).toBe("firefox");
+
+    const noDevices = fakeClient(undefined, { devices: [] });
+    const lonely = await loadRecentActivity(noDevices.client, TZ, NOW);
+    expect(lonely.status).toBe("ok");
+    expect(noDevices.calls.some((c) => c.target === "block_events")).toBe(false);
+
+    const mixed = fakeClient(undefined, {
+      domain_categories: [
+        { domain: "vnexpress.net", category: "games", family_id: "fam-1" },
+        { domain: "VNExpress.net", category: "education", family_id: null },
+      ],
+      "rpc:usage_timeline": [
+        { minute_of_day: 480, domains: ["vnexpress.net"], seconds: [60] },
+        { minute_of_day: 481, domains: null, seconds: null },
+      ],
+    });
+    const result2 = await loadRecentActivity(mixed.client, TZ, NOW);
+    if (result2.status !== "ok") throw new Error("expected ok");
+    expect(result2.children[0]?.topSites[0]).toEqual({ domain: "vnexpress.net", seconds: 60, category: "games" });
 
     for (const failOn of ["children", "devices", "domain_categories", "block_events", "rpc:usage_timeline"]) {
       expect((await loadRecentActivity(fakeClient(failOn).client, TZ, NOW)).status, failOn).toBe("error");

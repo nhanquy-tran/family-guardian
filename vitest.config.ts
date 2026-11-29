@@ -19,7 +19,7 @@ export default defineConfig({
         lines: 91,
         branches: 85,
         "packages/shared/src/**": { lines: 99, branches: 90 },
-        "apps/web/src/lib/**": { lines: 91, branches: 82 },
+        "apps/web/src/lib/**": { lines: 92, branches: 83 },
         "apps/web/src/components/**": { lines: 98, branches: 96 },
         "apps/web/src/app/**": { lines: 83, branches: 86 },
         "apps/extension/**": { lines: 89, branches: 83 },
