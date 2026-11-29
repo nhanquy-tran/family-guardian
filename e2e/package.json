@@ -7,7 +7,8 @@
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "reset": "tsx scripts/seed.ts --teardown-only",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:extension": "playwright test -c playwright.extension.config.ts"
   },
   "dependencies": {
     "@fg/shared": "*"

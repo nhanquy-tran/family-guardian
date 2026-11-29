@@ -10,6 +10,8 @@ Playwright tests for the parent dashboard against a local Supabase stack, with g
 
 Screenshots: `e2e/screenshots/<stage>/<desktop|mobile>/*.png`; open `e2e/screenshots/index.html` for the contact sheet.
 
+Extension smoke test: `npm run e2e:extension` builds the Chrome extension against `http://localhost:3100` (`apps/extension/.output/chrome-mv3`), loads it in Playwright's Chromium (new headless mode), pairs it through its options page, adds a block rule and checks the block page. It waits for the extension's one-minute heartbeat, so it takes about two minutes. If a machine refuses to start Playwright's Chromium, set `E2E_CHROMIUM_EXECUTABLE` to a copy of the same build.
+
 ## Data
 
 | Stage | What exists |
