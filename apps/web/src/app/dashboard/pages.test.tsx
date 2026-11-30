@@ -232,6 +232,24 @@ describe("overview page", () => {
     state.loadFocusOverview.mockResolvedValue({ status: "error" });
     expect(html(await OverviewPage({ searchParams: query() }))).toContain("Could not load");
   });
+
+  it("heads the page with the date in the family timezone", async () => {
+    state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
+    use({ children: { data: [] }, devices: { data: [] }, domain_categories: { data: [] } });
+    const out = html(await OverviewPage({ searchParams: query({ tz: "Asia/Ho_Chi_Minh" }) }));
+    expect(out).toMatch(/(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{1,2} [A-Z][a-z]+/);
+    expect(out).toContain('href="/dashboard/categories"');
+    expect(out).not.toContain("could not be loaded");
+    expect(out).not.toMatch(/online/);
+  });
+
+  it("leaves out the status line when recent activity fails", async () => {
+    state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
+    use({ children: { error: DB_ERROR } });
+    const out = html(await OverviewPage({ searchParams: query() }));
+    expect(out).not.toMatch(/online/);
+    expect(out).toContain("Recent activity could not be loaded");
+  });
 });
 
 describe("usage page", () => {

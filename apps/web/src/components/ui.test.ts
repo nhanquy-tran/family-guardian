@@ -31,6 +31,9 @@ const NAMES = [
   "navLinkCurrent",
   "alertError",
   "alertWarning",
+  "eyebrow",
+  "statValue",
+  "statLabel",
 ];
 
 const constants = (): string[] => Object.values(ui).filter((v): v is string => typeof v === "string");
@@ -69,12 +72,18 @@ describe("shared design classes in ui.ts", () => {
       expect(typeof ui[name], name).toBe("string");
       expect(ui[name], name).not.toBe("");
     }
-    for (const c of ["bg-card", "rounded-card", "shadow-card"]) expect(tokens(ui.card ?? "")).toContain(c);
+    for (const c of ["bg-card", "rounded-card", "border-line"]) expect(tokens(ui.card ?? "")).toContain(c);
+    expect(ui.card).not.toMatch(/\bshadow-/);
     for (const name of ["buttonPrimary", "buttonSecondary", "buttonDanger"]) {
       expect(tokens(ui[name] ?? ""), name).toContain("rounded-pill");
       expect(tokens(ui[name] ?? ""), name).toContain("min-h-10");
+      expect(tokens(ui[name] ?? ""), name).toContain("font-mono");
+      expect(tokens(ui[name] ?? ""), name).toContain("uppercase");
     }
-    expect(tokens(ui.buttonPrimary ?? "")).toContain("bg-accent");
+    expect(tokens(ui.buttonPrimary ?? "")).toContain("bg-ink");
+    expect(tokens(ui.buttonPrimary ?? "")).toContain("shadow-glow");
+    for (const c of ["font-mono", "uppercase", "text-accent-ink"]) expect(tokens(ui.eyebrow ?? "")).toContain(c);
+    expect(tokens(ui.statValue ?? "")).toContain("tabular-nums");
     expect(tokens(ui.buttonDanger ?? "")).toContain("text-ink");
     expect(tokens(ui.buttonDanger ?? "")).toContain("border-red");
     expect(ui.input).toMatch(/\brounded-/);

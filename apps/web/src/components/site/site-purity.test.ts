@@ -60,9 +60,13 @@ describe("public site purity", () => {
     }
 
     const layout = read("app/layout.tsx");
-    expect(layout).toMatch(/import\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*"next\/font\/google"/);
-    expect(layout).toMatch(/subsets:\s*\[[^\]]*"latin"[^\]]*\]/);
-    expect(layout).toMatch(/subsets:\s*\[[^\]]*"vietnamese"[^\]]*\]/);
+    expect(layout).toMatch(/import\s*\{[^}]*\bArchivo\b[^}]*\bSource_Code_Pro\b[^}]*\}\s*from\s*"next\/font\/google"/);
+    const subsets = [...layout.matchAll(/subsets:\s*\[([^\]]*)\]/g)].map((m) => m[1] ?? "");
+    expect(subsets).toHaveLength(2);
+    for (const s of subsets) {
+      expect(s).toContain('"latin"');
+      expect(s).toContain('"vietnamese"');
+    }
   });
 
   it("Mobile friendly", async () => {

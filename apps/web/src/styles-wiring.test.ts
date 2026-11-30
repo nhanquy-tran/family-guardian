@@ -48,7 +48,9 @@ describe("Tailwind generates CSS", () => {
       "--color-red": "--red",
       "--radius-card": "--radius",
       "--shadow-card": "--shadow",
+      "--shadow-glow": "--glow",
       "--font-sans": "--font",
+      "--font-mono": "--font-label",
     };
     for (const [name, token] of Object.entries(mapped)) {
       expect(theme, name).toMatch(new RegExp(`${name}\\s*:\\s*var\\(${token}\\)`));
@@ -64,8 +66,13 @@ describe("Tailwind generates CSS", () => {
 
   it("Inter replaces Geist", () => {
     const layout = read("src/app/layout.tsx");
-    expect(layout).toMatch(/import\s*\{[^}]*\bInter\b[^}]*\}\s*from\s*["']next\/font\/google["']/);
-    expect(layout).not.toMatch(/\bGeist(_Mono)?\b/);
+    expect(layout).toMatch(/import\s*\{[^}]*\bArchivo\b[^}]*\bSource_Code_Pro\b[^}]*\}\s*from\s*["']next\/font\/google["']/);
+    expect(layout).toContain('"--font-archivo"');
+    expect(layout).toContain('"--font-source-code"');
+    expect(layout).not.toMatch(/\b(Inter|Geist|Geist_Mono)\b/);
+    const tokensCss = read("src/styles/tokens.css");
+    expect(tokensCss).toMatch(/--font:\s*var\(--font-archivo/);
+    expect(tokensCss).toMatch(/--font-label:\s*var\(--font-source-code/);
   });
 
   it("icon files match the design source", () => {

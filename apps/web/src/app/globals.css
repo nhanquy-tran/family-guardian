@@ -24,15 +24,19 @@
   --radius-sm: var(--radius-sm);
   --radius-pill: var(--radius-pill);
   --shadow-card: var(--shadow);
+  --shadow-glow: var(--glow);
   --font-sans: var(--font);
+  --font-mono: var(--font-label);
 }
 
 body {
   background: var(--ground);
   color: var(--ink);
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
 }
 
 @keyframes fg-overlay-in {

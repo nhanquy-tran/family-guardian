@@ -4,22 +4,22 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --ground: #e7ebf3;      /* page background */
-  --shell: #f5f7fb;       /* sunken areas: board columns, inputs on cards, code */
+  /* Surfaces: near-white ground, white cards with hairline borders, no shadows */
+  --ground: #fbfbfa;      /* page background */
+  --shell: #f3f3f1;       /* sunken areas: hover, inputs on cards, code */
   --card: #ffffff;        /* cards, dialogs, nav */
-  --line: #e8ecf3;        /* dividers, table rows */
-  --line-2: #d6dce7;      /* borders of controls */
+  --line: #e7e7e4;        /* card borders, dividers, table rows */
+  --line-2: #cfd1d4;      /* borders of controls, secondary buttons */
 
-  /* Text */
-  --ink: #131722;         /* headings, body */
-  --ink-2: #394150;       /* secondary text, lead paragraphs */
-  --muted: #737b8c;       /* labels, captions, placeholders */
+  /* Text: near-black ink */
+  --ink: #1b1b1b;         /* headings, body */
+  --ink-2: #4a4c50;       /* secondary text, captions, labels */
+  --muted: #73767b;       /* placeholders, disabled */
 
-  /* Brand: the blue of the app icon */
+  /* Brand: the blue of the app icon, used sparingly */
   --accent: #2563eb;
-  --accent-ink: #1d4ed8;  /* links and text on light backgrounds */
-  --accent-soft: #dfe8fd; /* tinted backgrounds, focus ring */
+  --accent-ink: #1d4ed8;  /* links, eyebrows, text on light backgrounds */
+  --accent-soft: #e6edfd; /* tinted backgrounds, focus ring, current tab */
   --accent-contrast: #ffffff;
 
   /* Supporting colours (charts, categories) */
@@ -37,38 +37,39 @@
   --red-soft: #fde4e8;
 
   /* Decoration */
-  --grad-hero: linear-gradient(100deg, #dbe6fe 0%, #e4e2fb 100%);
+  --grad-hero: linear-gradient(100deg, #eef3fe 0%, #f1f0fc 100%);
   --grad-text: linear-gradient(100deg, var(--accent-ink), var(--indigo));
-  --hatch: repeating-linear-gradient(135deg, #eef1f7 0 6px, #f7f8fc 6px 12px);
-  --shadow: 0 1px 2px rgba(19, 23, 34, 0.04), 0 8px 24px rgba(19, 23, 34, 0.05);
-  --shadow-lift: 0 30px 80px -30px rgba(23, 45, 110, 0.35), 0 1px 2px rgba(19, 23, 34, 0.04);
+  --hatch: repeating-linear-gradient(135deg, #efefec 0 6px, #f7f7f5 6px 12px);
+  --shadow: 0 1px 2px rgba(27, 27, 27, 0.04), 0 12px 32px -12px rgba(27, 27, 27, 0.12); /* overlays only */
+  --shadow-lift: 0 30px 80px -30px rgba(27, 27, 27, 0.25), 0 1px 2px rgba(27, 27, 27, 0.04);
+  --glow: 0 0 0 1px rgba(37, 99, 235, 0.18), 0 6px 22px -6px rgba(37, 99, 235, 0.55); /* primary button */
 
   /* Shape */
-  --radius: 20px;         /* cards, dialogs */
-  --radius-md: 14px;      /* inner panels, board columns */
-  --radius-sm: 10px;      /* small cards, icon buttons, inputs */
+  --radius: 24px;         /* cards, dialogs */
+  --radius-md: 16px;      /* inner panels */
+  --radius-sm: 12px;      /* inputs, small cards */
   --radius-pill: 999px;   /* buttons, pills, tabs */
 
-  /* Type */
-  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Type: a grotesque for text and headings, monospace caps for labels, nav and buttons */
+  --font: var(--font-archivo, "Archivo"), -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Roboto, sans-serif;
+  --font-label: var(--font-source-code, "Source Code Pro"), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --ground: #0c0f16;
-    --shell: #131823;
-    --card: #1a2030;
-    --line: #262d3d;
-    --line-2: #333c50;
-    --ink: #eef1f7;
-    --ink-2: #cfd5e2;
-    --muted: #8f98ab;
-    --accent: #5b8cff;
-    --accent-ink: #8fb0ff;
-    --accent-soft: #1e2a4a;
-    --accent-contrast: #0c0f16;
+    --ground: #0f1012;
+    --shell: #17191c;
+    --card: #141518;
+    --line: #26282c;
+    --line-2: #3a3d42;
+    --ink: #f2f2f0;
+    --ink-2: #c4c6ca;
+    --muted: #8d9096;
+    --accent: #6b9bff;
+    --accent-ink: #9dbbff;
+    --accent-soft: #1b2640;
+    --accent-contrast: #0f1012;
     --indigo: #9b9bff;
     --indigo-soft: #2a2a4d;
     --cyan: #3cc2e0;
@@ -79,28 +80,29 @@
     --amber-soft: #3a2f1c;
     --red: #f4707f;
     --red-soft: #3d1f26;
-    --grad-hero: linear-gradient(100deg, #1c2a4d 0%, #262645 100%);
-    --hatch: repeating-linear-gradient(135deg, #222939 0 6px, #1b2130 6px 12px);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+    --grad-hero: linear-gradient(100deg, #162038 0%, #1f1e38 100%);
+    --hatch: repeating-linear-gradient(135deg, #1d1f23 0 6px, #17191c 6px 12px);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.5);
     --shadow-lift: 0 30px 80px -30px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --glow: 0 0 0 1px rgba(107, 155, 255, 0.25), 0 6px 22px -6px rgba(107, 155, 255, 0.5);
   }
 }
 
 /* Same dark values, for an explicit theme switch. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ground: #0c0f16;
-  --shell: #131823;
-  --card: #1a2030;
-  --line: #262d3d;
-  --line-2: #333c50;
-  --ink: #eef1f7;
-  --ink-2: #cfd5e2;
-  --muted: #8f98ab;
-  --accent: #5b8cff;
-  --accent-ink: #8fb0ff;
-  --accent-soft: #1e2a4a;
-  --accent-contrast: #0c0f16;
+  --ground: #0f1012;
+  --shell: #17191c;
+  --card: #141518;
+  --line: #26282c;
+  --line-2: #3a3d42;
+  --ink: #f2f2f0;
+  --ink-2: #c4c6ca;
+  --muted: #8d9096;
+  --accent: #6b9bff;
+  --accent-ink: #9dbbff;
+  --accent-soft: #1b2640;
+  --accent-contrast: #0f1012;
   --indigo: #9b9bff;
   --indigo-soft: #2a2a4d;
   --cyan: #3cc2e0;
@@ -111,8 +113,9 @@
   --amber-soft: #3a2f1c;
   --red: #f4707f;
   --red-soft: #3d1f26;
-  --grad-hero: linear-gradient(100deg, #1c2a4d 0%, #262645 100%);
-  --hatch: repeating-linear-gradient(135deg, #222939 0 6px, #1b2130 6px 12px);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --grad-hero: linear-gradient(100deg, #162038 0%, #1f1e38 100%);
+  --hatch: repeating-linear-gradient(135deg, #1d1f23 0 6px, #17191c 6px 12px);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.5);
   --shadow-lift: 0 30px 80px -30px rgba(0, 0, 0, 0.6), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --glow: 0 0 0 1px rgba(107, 155, 255, 0.25), 0 6px 22px -6px rgba(107, 155, 255, 0.5);
 }

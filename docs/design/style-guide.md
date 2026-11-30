@@ -1,130 +1,91 @@
 # Family Guardian style guide
 
-One visual language for the intro page, the parent web app and the factory control pane. Simple, calm and modern: soft grey-blue ground, white rounded cards, pill buttons, one blue accent taken from the app icon.
+One visual language for the intro page and the parent web app. Simple, typographic and modern: a near-white ground, hairline-bordered cards, near-black ink, one blue accent taken from the app icon, and small monospace capitals for labels.
 
-- Tokens (colours, radii, shadows, fonts): [`tokens.css`](tokens.css). Use the variables, never raw hex values.
+- Tokens (colours, radii, fonts): [`tokens.css`](tokens.css). Use the variables, never raw hex values.
 - Icon: [`icon.svg`](icon.svg), a vector of `apps/extension/public/icon/*.png`.
-- Reference implementation: `tools/factory-dashboard/` (control pane).
+- Reference implementation: the parent dashboard (`apps/web/src/components/ui.ts`, `page-header.tsx`). The approved design mock-up is "design proposal v1" (30 Nov 2026).
 
-The layout language (soft ground, floating cards, pill controls, tinted status pills, hatched "waiting" areas) was taken from a reference site and recoloured to our brand. Do not copy other products' names, logos, copy or illustrations.
+The principles were taken from a reference site (peppermint.global) and applied to our brand. Do not copy other products' names, logos, copy or illustrations.
 
 ## Principles
 
-1. **Content on cards.** The page is a soft `--ground`; everything people read or use sits on a `--card` with `--radius` and `--shadow`. No hard borders around cards.
-2. **One accent.** Blue (`--accent`) marks the primary action, links, focus and the current tab. Everything else is ink and greys. Status colours only for status.
-3. **Quiet type.** Inter, tight headings (`letter-spacing: -0.02em`), 14px body in apps, 16 to 18px body on the intro page.
-4. **Round and soft.** Pills for buttons, tabs and labels; 20px cards; 10 to 14px for small inner surfaces.
-5. **Readable first.** Text contrast at least 4.5:1, focus always visible (4px `--accent-soft` ring), works at 375px width and in dark mode.
+1. **Hairlines, not shadows.** The page is `--ground`; content sits on `--card` with a 1px `--line` border and `--radius`. Shadows only for overlays.
+2. **One accent.** Blue (`--accent`, `--accent-ink`) marks links, eyebrows, focus and the current tab. The primary button is near-black ink with a soft blue glow. Status colours only for status.
+3. **Big, quiet type.** Regular-weight headings with tight tracking; big numbers carry the key facts with a small caption under them.
+4. **Labels speak in monospace.** Navigation, buttons, pills, table heads, eyebrows and form labels use Source Code Pro in uppercase with `0.06em` tracking.
+5. **Readable first.** Text contrast at least 4.5:1 (`contrast.test.ts`), focus always visible (4px `--accent-soft` ring), works at 375px width and in dark mode.
 
 ## Brand
 
 | Use | Asset |
 |---|---|
-| App icon, favicon, nav brand | `icon.svg` (blue tile, white shield, blue dot). Minimum 16px. Keep the rounded tile; do not recolour the shield. |
-| Wordmark | "Family Guardian" in Inter 600, `letter-spacing: -0.03em`, next to the icon with an 8 to 10px gap |
-| Brand blue | `#2563eb` (`--accent`, light) and `#5b8cff` (dark) |
+| App icon, favicon, nav brand | `icon.svg` (blue tile, white shield, blue dot). Minimum 16px. Do not recolour the shield. |
+| Wordmark | "Family Guardian" in Archivo 500, 17px, `letter-spacing: -0.03em`, next to the icon with a 10px gap |
+| Brand blue | `#2563eb` (`--accent`, light) and `#6b9bff` (dark) |
 
 ## Colour
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--ground` | `#e7ebf3` | `#0c0f16` | page background |
-| `--shell` | `#f5f7fb` | `#131823` | sunken areas: columns, code, secondary panels |
-| `--card` | `#ffffff` | `#1a2030` | cards, dialogs, nav bar |
-| `--line` / `--line-2` | `#e8ecf3` / `#d6dce7` | `#262d3d` / `#333c50` | dividers / control borders |
-| `--ink` / `--ink-2` / `--muted` | `#131722` / `#394150` / `#737b8c` | `#eef1f7` / `#cfd5e2` / `#8f98ab` | text levels |
-| `--accent` / `--accent-ink` / `--accent-soft` | `#2563eb` / `#1d4ed8` / `#dfe8fd` | `#5b8cff` / `#8fb0ff` / `#1e2a4a` | primary, links, tint |
-| `--green` (+`-soft`) | `#1f9d6b` | `#4cc792` | success, allowed, focused time |
-| `--amber` (+`-soft`) | `#c98a12` | `#e3b04b` | waiting, warning, in progress |
-| `--red` (+`-soft`) | `#dc3d55` | `#f4707f` | errors, blocked, destructive actions |
-| `--indigo`, `--cyan` (+`-soft`) | `#5b5bd6`, `#0e8fb0` | `#9b9bff`, `#3cc2e0` | extra chart series and categories |
+| `--ground` | `#fbfbfa` | `#0f1012` | page background |
+| `--shell` | `#f3f3f1` | `#17191c` | sunken areas: bars, hover, code |
+| `--card` | `#ffffff` | `#141518` | cards, dialogs |
+| `--line` / `--line-2` | `#e7e7e4` / `#cfd1d4` | `#26282c` / `#3a3d42` | card borders, dividers / control borders |
+| `--ink` / `--ink-2` / `--muted` | `#1b1b1b` / `#4a4c50` / `#73767b` | `#f2f2f0` / `#c4c6ca` / `#8d9096` | text levels |
+| `--accent` / `--accent-ink` / `--accent-soft` | `#2563eb` / `#1d4ed8` / `#e6edfd` | `#6b9bff` / `#9dbbff` / `#1b2640` | links, eyebrows, focus, current tab |
+| `--green`, `--amber`, `--red` (+`-soft`) | `#1f9d6b`, `#c98a12`, `#dc3d55` | `#4cc792`, `#e3b04b`, `#f4707f` | active / warning / errors and destructive |
+| `--glow` | blue ring and glow | lighter blue | primary button only |
 
-Status pills use the soft colour as background, `--ink` text and a strong-colour border (strong-colour text fails contrast). Charts use `--accent` first, then `--cyan`, `--indigo`, `--amber`, `--green`; waiting or idle time uses `--hatch`.
-
-Failing light-mode pairs: `--red` on `--card` (4.34:1), `--red` on `--red-soft` (3.60:1) and `--muted` on `--card` (4.25:1). `--muted` is for placeholders and disabled text only; captions and labels use `--ink-2`.
+Status pills use the soft colour as background, `--ink` text and a strong-colour border. `--muted` is for placeholders and disabled text only; captions and labels use `--ink-2`. Categories have fixed chart colours (`CATEGORY_COLORS` in `apps/web/src/lib/usage.ts`).
 
 ## Typography
 
-Font: Inter (Google Fonts, weights 400, 500, 600), with the system stack as fallback. Numbers in tables and tiles use `font-variant-numeric: tabular-nums`.
+Text: Archivo (400, 500, 600). Labels: Source Code Pro (400, 500). Both through `next/font` with the `latin` and `vietnamese` subsets; system fallbacks in `tokens.css`. Numbers use `tabular-nums`.
 
-| Role | Size / weight | Notes |
+| Role | Style | Class |
 |---|---|---|
-| Hero title (intro) | `clamp(38px, 5.2vw, 62px)` / 600 | line-height 1.04; one key phrase may use `--grad-text` |
-| Section title (intro) | `clamp(28px, 3.6vw, 40px)` / 600 | |
-| Lead paragraph | 18px / 400, `--ink-2` | line-height 1.55, max 32em |
-| Eyebrow | 12px / 600, uppercase, `letter-spacing: 0.1em`, `--accent-ink` | above hero and section titles |
-| Page title (app) | 22px / 600 | |
-| Card title | 18 to 20px / 600 | |
-| Body (app) | 14px / 400 | line-height 1.45 |
-| Label, caption | 12 to 12.5px / 500, `--ink-2` | |
-| Big number (tile) | 26px / 600, `letter-spacing: -0.02em` | |
+| Page title | `clamp(30px, 4.2vw, 46px)` / 400, line-height 1.05, `-0.035em` | `pageTitle` |
+| Eyebrow | 12px mono caps, `--accent-ink` | `eyebrow` |
+| Lead | 16px, `--ink-2`, max 42rem | `pageLead` |
+| Card title | 20px / 500, `-0.02em` | `cardTitle` |
+| Big number | `clamp(30px, 3.4vw, 40px)` / 400 + 14px caption | `statValue`, `statLabel` |
+| Body | 15px / 400, line-height 1.5, `-0.01em` | |
+| Form label, table head | 11px mono caps, `--ink-2` | `label`, `th` |
 
 ## Spacing and shape
 
-- 4px grid: 4, 8, 12, 16, 24, 32, 48, 72. Card padding 24px (16px on phones). Gap between cards 16px.
-- Radii: `--radius` 20px (cards, dialogs), `--radius-md` 14px (inner panels), `--radius-sm` 10px (small cards, inputs, icon buttons), `--radius-pill` (buttons, pills, tabs).
-- Shadows: `--shadow` for cards; `--shadow-lift` only for hero visuals and floating elements.
-- Max content width: 1200px on the intro page, 1500px in data-heavy app screens.
+- 4px grid. Card padding 20px on phones, 28px from `sm`. Gap between cards 24px.
+- Radii: `--radius` 24px (cards), `--radius-md` 16px (inner panels, tile grids), `--radius-sm` 12px (inputs), `--radius-pill` (buttons, pills, tabs).
+- Max content width 72rem (`container`).
 
 ## Components
 
 | Component | Spec |
 |---|---|
-| Button | pill, height 36 to 40px, padding 0 18px, weight 500, 1px `--line-2` border on `--card`. Hover: border `--muted`. Active: `scale(.98)`. |
-| Primary button | `--accent` background, `--accent-contrast` text, no border. One per view. |
-| Ghost / danger | transparent background (hover `--line`) / `--ink` text with a `--red` border (not `--red` text) |
-| Small button | height 28 to 32px, padding 0 12px, 13px text |
-| Icon button | 34px square, `--radius-sm`, transparent, `--muted` icon; hover `--line` |
-| Input / select | height 40px, `--radius-sm`, `--line-2` border, focus: border `--accent` + `0 0 0 4px var(--accent-soft)` |
-| Card | `--card`, `--radius`, `--shadow`, padding 24px, title row with actions right-aligned |
-| Tile (KPI) | small card: big number + muted label underneath |
-| Pill (status) | height 24 to 28px, pill radius, 12.5px / 500, soft background + `--ink` text + strong border (`green`, `amber`, `red`, `accent`, grey = `--line` + `--ink-2`) |
-| Nav bar | sticky, 64px, `--ground` at 82% with `backdrop-filter: blur(12px)`, brand left, links in `--ink-2` (current one as a soft-accent pill), actions right |
-| Tabs | pill buttons; current tab `--accent-soft` background and `--accent-ink` text |
-| Table | inside a card, no outer border; header 12px `--muted` 500; rows separated by `--line`; numbers right-aligned; row hover `--shell` |
-| Dialog | `--card`, `--radius`, padding 24px, backdrop `rgb(12 15 22 / .45)` with a 4px blur |
-| Toast | bottom centre, pill, `--ink` background, `--card` text; errors on `--red` |
-| Progress / ring | track `--line`, fill `--accent` (or a status colour) |
-| Empty state | muted text centred in the card, one action button |
+| Page header | `PageHeader`: eyebrow, page title, optional lead, actions on the right. Every dashboard screen starts with it. |
+| Button | pill, min height 40px, 13px mono caps. Primary: `--ink` background, `--card` text, `--glow`. Secondary: `--card` with a `--line-2` border. Danger: `--red` border, `--ink` text. |
+| Link | `--accent-ink`, 500, underline on hover (`link`) |
+| Input / select | min height 40px, `--radius-sm`, `--line-2` border; focus: `--accent` border and 4px `--accent-soft` ring |
+| Card | `card`: hairline border, `--radius`, no shadow; title block is an eyebrow plus a card title |
+| Stat tiles | a 1px-gap grid on `--line` inside a `--radius-md` frame; each tile a big number and a caption |
+| Pill | 11px mono caps; soft background, strong border. `pillLive` adds a green dot for "Active now". |
+| Nav bar | sticky, hairline bottom border, `--ground` at 85% with blur; links are mono caps, current one an `--accent-soft` pill |
+| Table | mono head, rows split by `--line`, category shown with a colour dot |
+| Bars | 4px `--shell` track, category-coloured fill |
 
 ## Dark mode
 
-Follows the system (`prefers-color-scheme`) and can be forced with `data-theme="dark"` or `"light"` on `<html>`. Only the tokens change; components never test the theme themselves. Give `body` an explicit `background: var(--ground)`.
+Follows the system (`prefers-color-scheme`) and can be forced with `data-theme="dark"` or `"light"` on `<html>`. Only the tokens change; components never use `dark:`.
 
 ## Using it
 
-**Static pages** (intro page, control pane): link Inter and the tokens, then build components from the variables.
+**Parent web app** (Next.js, Tailwind 4): `apps/web/src/styles/tokens.css` is a copy of `tokens.css` (a test keeps them equal). `globals.css` maps the tokens in `@theme inline`; components use the classes in `ui.ts`, never raw colours.
+
+**Static pages**: link the fonts and the tokens, then build from the variables.
 
 ```html
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Source+Code+Pro:wght@400;500&display=swap">
 <link rel="stylesheet" href="tokens.css">
 ```
-
-**Parent web app** (Next.js, Tailwind 4): import the tokens in `apps/web/src/app/globals.css` and expose them to Tailwind, then use classes such as `bg-card text-ink rounded-card shadow-card`.
-
-```css
-@import "tailwindcss";
-@import "../../../../docs/design/tokens.css"; /* or a copy under src/styles */
-
-@theme inline {
-  --color-ground: var(--ground);
-  --color-shell: var(--shell);
-  --color-card: var(--card);
-  --color-line: var(--line);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-accent-soft: var(--accent-soft);
-  --color-green: var(--green);
-  --color-amber: var(--amber);
-  --color-red: var(--red);
-  --radius-card: var(--radius);
-  --shadow-card: var(--shadow);
-  --font-sans: var(--font);
-}
-```
-
-Use `next/font/google` for Inter in the web app instead of the stylesheet link.

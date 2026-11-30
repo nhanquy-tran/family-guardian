@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLocalTime } from "./local-time";
+import { formatDayHeading, formatLocalTime } from "./local-time";
 
 describe("formatLocalTime", () => {
   it("formats in the given timezone, reading a missing or invalid one as UTC", () => {
@@ -12,5 +12,12 @@ describe("formatLocalTime", () => {
 
   it("moves the date across midnight", () => {
     expect(formatLocalTime("2026-11-21T20:30:00.000Z", "Asia/Ho_Chi_Minh")).toBe("22 Nov, 03:30 GMT+7");
+  });
+});
+
+describe("formatDayHeading", () => {
+  it("Overview date in the family timezone", () => {
+    expect(formatDayHeading(new Date("2026-11-29T20:30:00Z"), "Asia/Ho_Chi_Minh")).toBe("Monday 30 November");
+    expect(formatDayHeading(new Date("2026-11-29T20:30:00Z"), "Not/AZone")).toBe("Sunday 29 November");
   });
 });

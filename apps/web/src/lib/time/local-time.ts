@@ -12,3 +12,13 @@ export function formatLocalTime(iso: string, timeZone: string): string {
     timeZone: resolveTimezone(timeZone),
   }).format(new Date(iso));
 }
+
+/** `Monday 30 November` in the given timezone, for page headings. */
+export function formatDayHeading(now: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: resolveTimezone(timeZone),
+  }).format(now);
+}

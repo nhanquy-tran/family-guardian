@@ -98,7 +98,7 @@ Public pages SHALL take colours from design tokens and styles from `ui.ts`, use 
 #### Scenario: Tokens and ui.ts only
 - **GIVEN** all `*.tsx` files under `apps/web/src/components/site` and `apps/web/src/app/[locale]`, `apps/web/package.json` and `apps/web/src/app/layout.tsx`
 - **WHEN** `apps/web/src/components/site/site-purity.test.ts` scans them
-- **THEN** no `.tsx` source matches `neutral-\d`, a Tailwind palette colour class, a hex colour, `dark:`, `text-muted`, `text-red`, `text-amber` or `text-green`, the home component imports from `ui`, `dependencies` and `devDependencies` contain no package whose name includes `i18n`, `intl`, `translate` or `locale`, and the root layout still imports `Inter` from `next/font/google` with `subsets` including `"latin"` and `"vietnamese"`
+- **THEN** no `.tsx` source matches `neutral-\d`, a Tailwind palette colour class, a hex colour, `dark:`, `text-muted`, `text-red`, `text-amber` or `text-green`, the home component imports from `ui`, `dependencies` and `devDependencies` contain no package whose name includes `i18n`, `intl`, `translate` or `locale`, and the root layout imports `Archivo` and `Source_Code_Pro` from `next/font/google`, each with `subsets` including `"latin"` and `"vietnamese"`
 
 #### Scenario: Mobile friendly
 - **GIVEN** the rendered home page and layout for each locale
