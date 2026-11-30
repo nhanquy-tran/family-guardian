@@ -49,7 +49,7 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
           ))}
         </select>
       </div>
-      <div className="-mx-3 overflow-x-auto">
+      <div className="relative -mx-3 overflow-x-auto">
         <table className={table}>
           <thead>
             <tr>
