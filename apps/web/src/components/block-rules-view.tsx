@@ -52,7 +52,7 @@ export function BlockRulesView({ childId, childName, rules, error, actions }: Bl
       />
       {error ? <p role="alert" className={alertError}>{MESSAGES[error] ?? MESSAGES.failed}</p> : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className={`${card} space-y-5`}>
           <div>
             <span className={eyebrow}>Blocked</span>

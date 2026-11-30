@@ -41,7 +41,7 @@ export function DeviceList({ groups, now, error, confirmRemoveId, renameAction, 
               </Link>
             </p>
           )}
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {child.devices.map((device) => {
               const status = deviceActivity(device.last_seen_at, now);
               return (

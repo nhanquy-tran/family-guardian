@@ -58,7 +58,7 @@ export function ChildrenList({
 
       {items.length === 0 ? <p className={muted}>No children yet</p> : null}
 
-      <ul className="grid gap-6 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {items.map((child) => {
           const active = activeCodes[child.id];
           return (
