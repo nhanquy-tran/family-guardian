@@ -72,6 +72,8 @@ test.describe("stage rules-applied: block rules, daily limit and allowed hours f
     await page.goto(`/dashboard?${TZ}`);
     await expectFocusCard(page, "Leo", expectedTrend(fixture, LEO));
     await expectFocusCard(page, "Mia", expectedTrend(fixture, MIA));
+    await expect(page.locator("section").filter({ hasText: "Today's limits · Leo" })).toContainText(/\d+ of 60 min/);
+    await expect(page.locator("section").filter({ hasText: "Today's limits · Mia" })).toContainText(/\d+ of 90 min/);
     await expectNoSidewaysScroll(page);
     await shot("overview-rules");
   });
