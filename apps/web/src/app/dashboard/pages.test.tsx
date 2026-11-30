@@ -245,7 +245,7 @@ describe("overview page", () => {
 
   it("leaves out the status line when recent activity fails", async () => {
     state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
-    use({ children: DB_ERROR });
+    use({ children: { error: DB_ERROR } });
     const out = html(await OverviewPage({ searchParams: query() }));
     expect(out).not.toMatch(/online/);
     expect(out).toContain("Recent activity could not be loaded");
