@@ -1,5 +1,7 @@
 import { DeviceList } from "../../../components/device-list";
-import { pageTitle } from "../../../components/ui";
+import { PageHeader } from "../../../components/page-header";
+import { buttonPrimary } from "../../../components/ui";
+import Link from "next/link";
 import { listDevicesByChild } from "../../../lib/devices/devices";
 import { createClient } from "../../../lib/supabase/server";
 import { removeDeviceAction, renameDeviceAction } from "./actions";
@@ -14,7 +16,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const groups = await listDevicesByChild(client);
   return (
     <div className="space-y-6">
-      <h1 className={pageTitle}>Devices</h1>
+      <PageHeader
+        kicker="Browsers"
+        title="Devices"
+        lead="A browser is active when it reported in the last 3 minutes, and offline after 15 minutes without a report."
+        action={
+          <Link href="/dashboard/children" className={buttonPrimary}>
+            Pair a browser
+          </Link>
+        }
+      />
       <DeviceList
         groups={groups ?? []}
         now={new Date()}

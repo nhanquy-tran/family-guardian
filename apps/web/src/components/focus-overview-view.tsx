@@ -1,11 +1,9 @@
 import Link from "next/link";
 import type { ReactElement } from "react";
 import type { ChildFocus, TrendDay } from "../lib/focus-overview";
-import { alertError, card, cardTitle } from "./ui";
+import { alertError, card, eyebrow, link, muted, statLabel } from "./ui";
 
 export type FocusOverviewViewProps = { items: ChildFocus[] };
-
-const LINK = "text-sm font-medium text-accent-ink underline";
 
 export function formatDuration(seconds: number): string {
   const minutes = Math.round(seconds / 60);
@@ -15,15 +13,18 @@ export function formatDuration(seconds: number): string {
 }
 
 function Trend({ trend }: { trend: TrendDay[] }): ReactElement {
+  const last = trend.length - 1;
   return (
-    <ul className="flex items-end gap-1" aria-label="Last 7 days">
-      {trend.map((d) => (
-        <li key={d.day} className="flex flex-1 flex-col items-center gap-1 text-xs">
-          <div className="flex h-16 w-full items-end rounded-sm bg-shell">
-            {d.score === null ? null : <div className="w-full rounded-sm bg-accent" style={{ height: `${d.score}%` }} />}
+    <ul className="grid grid-cols-7 items-end gap-2" aria-label="Last 7 days">
+      {trend.map((d, i) => (
+        <li key={d.day} className="flex flex-col items-center gap-1.5 text-xs">
+          <div className="flex h-24 w-full max-w-11 items-end overflow-hidden rounded-sm bg-shell">
+            {d.score === null ? null : (
+              <div className={`w-full rounded-sm ${i === last ? "bg-accent" : "bg-accent-soft"}`} style={{ height: `${d.score}%` }} />
+            )}
           </div>
-          <span>{d.score === null ? "no data" : d.score}</span>
-          <span className="text-ink-2">{d.day.slice(5)}</span>
+          <span className="tabular-nums text-ink">{d.score === null ? "no data" : d.score}</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-2">{d.day.slice(5)}</span>
         </li>
       ))}
     </ul>
@@ -33,49 +34,55 @@ function Trend({ trend }: { trend: TrendDay[] }): ReactElement {
 function Card({ child }: { child: ChildFocus }): ReactElement {
   const { result } = child;
   const configured = child.categories.length > 0 || child.extraDomains.length > 0;
+  const homework = `/dashboard/children/${encodeURIComponent(child.id)}/homework`;
   return (
-    <section className={`${card} space-y-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className={`${cardTitle} mb-0`}>{child.name}</h2>
-        <a href={`/dashboard/children/${encodeURIComponent(child.id)}/homework`} className={LINK}>
-          Homework settings
-        </a>
+    <section className={`${card} space-y-5`}>
+      <div>
+        <span className={eyebrow}>Homework focus</span>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[22px] font-normal tracking-[-0.02em] text-ink">{child.name}</h2>
+          {configured && !result.error && result.today.score !== null ? (
+            <p className="tabular-nums">
+              <span className="text-[40px] leading-none tracking-[-0.03em] text-ink">{result.today.score}</span>
+              <span className="text-sm text-ink-2"> focus score today</span>
+            </p>
+          ) : null}
+        </div>
       </div>
       {result.error ? (
         <p role="alert" className={alertError}>Could not load</p>
       ) : !configured ? (
         <p>
-          <a href={`/dashboard/children/${encodeURIComponent(child.id)}/homework`} className={LINK}>
+          <a href={homework} className={link}>
             Choose what counts as homework
           </a>
         </p>
       ) : (
         <>
-          {result.today.score === null ? (
-            <p className="text-ink-2">No activity today</p>
-          ) : (
-            <p>
-              <span className="text-[26px] font-semibold tracking-tight">{result.today.score}</span>
-              <span className="text-sm text-ink-2"> focus score today</span>
-            </p>
-          )}
-          <dl className="grid grid-cols-3 gap-2 text-sm">
-            <div>
-              <dt className="text-ink-2">Homework</dt>
-              <dd>{formatDuration(result.today.homeworkSeconds)}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">Other</dt>
-              <dd>{formatDuration(result.today.otherSeconds)}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-2">Switches</dt>
-              <dd>{result.today.switches}</dd>
-            </div>
+          {result.today.score === null ? <p className={muted}>No activity today</p> : null}
+          <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line">
+            {[
+              ["Homework", formatDuration(result.today.homeworkSeconds)],
+              ["Other", formatDuration(result.today.otherSeconds)],
+              ["Switches", String(result.today.switches)],
+            ].map(([term, value]) => (
+              <div key={term} className="flex min-w-0 flex-col-reverse bg-card p-3 sm:p-4">
+                <dt className={`${statLabel} mt-1`}>{term}</dt>
+                <dd className="block text-[24px] leading-none tracking-[-0.03em] tabular-nums text-ink">{value}</dd>
+              </div>
+            ))}
           </dl>
           <Trend trend={result.trend} />
         </>
       )}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-line pt-4">
+        <Link href={`/dashboard/usage/${encodeURIComponent(child.id)}`} className={link}>
+          View usage for {child.name}
+        </Link>
+        <a href={homework} className={link}>
+          Homework settings
+        </a>
+      </div>
     </section>
   );
 }
@@ -84,18 +91,18 @@ export function FocusOverviewView({ items }: FocusOverviewViewProps): ReactEleme
   if (items.length === 0) {
     return (
       <p className="text-sm">
-        No children yet. <Link href="/dashboard/children" className={LINK}>Add a child</Link>
+        No children yet. <Link href="/dashboard/children" className={link}>Add a child</Link>
       </p>
     );
   }
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {items.map((child) => (
           <Card key={child.id} child={child} />
         ))}
       </div>
-      <p className="text-sm text-ink-2">
+      <p className={muted}>
         How is this calculated? The score is the share of active time spent on homework sites, minus up to 20 points
         for frequent switching between homework and other sites. Days without activity have no score.
       </p>

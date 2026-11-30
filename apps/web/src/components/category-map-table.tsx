@@ -4,8 +4,8 @@ import { CATEGORIES } from "@fg/shared";
 import { useState, type ReactElement } from "react";
 import type { MapRow, MapSource } from "../lib/category-map";
 import { categoryLabel } from "../lib/category-label";
-import { input, pillAccent, pillGrey, table, td, th } from "./ui";
-
+import { CATEGORY_COLORS } from "../lib/usage";
+import { input, label, link, pillGrey, table, td, th } from "./ui";
 
 const SOURCE_LABEL: Record<MapSource, string> = { "built-in": "Built-in", family: "Your change", unlisted: "Not in the list" };
 
@@ -28,14 +28,14 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
           value={query}
           onChange={valueOf(setQuery)}
           placeholder="Search a website"
           aria-label="Search a website"
-          className={input}
+          className={`${input} min-w-0 flex-1`}
         />
         <select
           value={category}
@@ -48,9 +48,8 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
             <option key={c} value={c}>{categoryLabel(c)}</option>
           ))}
         </select>
-        <span className="self-center text-sm text-ink-2">{shown.length} of {rows.length} websites</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="-mx-3 overflow-x-auto">
         <table className={table}>
           <thead>
             <tr>
@@ -64,18 +63,23 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
             {shown.map((r) => (
               <tr key={r.domain}>
                 <td className={td}>
-                  {r.domain}
-                  {r.visited ? <span className="ml-2 text-xs text-ink-2">visited this week</span> : null}
+                  <span className="break-words">{r.domain}</span>
+                  {r.visited ? <span className={`${pillGrey} ml-2`}>visited this week</span> : null}
                 </td>
-                <td className={td}><span className={r.source === "family" ? pillAccent : pillGrey}>{categoryLabel(r.category)}</span></td>
                 <td className={td}>
+                  <span className="inline-flex items-center gap-2">
+                    <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: CATEGORY_COLORS[r.category] }} />
+                    {categoryLabel(r.category)}
+                  </span>
+                </td>
+                <td className={`${td} text-ink-2`}>
                   {SOURCE_LABEL[r.source]}
                   {r.source === "family" && r.builtIn !== r.category ? (
-                    <span className="block text-xs text-ink-2">Built-in: {categoryLabel(r.builtIn)}</span>
+                    <span className="block text-xs">Built-in: {categoryLabel(r.builtIn)}</span>
                   ) : null}
                 </td>
                 <td className={td}>
-                  <a href={`/dashboard/categories?domain=${encodeURIComponent(r.domain)}`} className="text-accent-ink underline">
+                  <a href={`/dashboard/categories?domain=${encodeURIComponent(r.domain)}`} className={link}>
                     Change
                   </a>
                 </td>
@@ -84,6 +88,7 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
           </tbody>
         </table>
       </div>
+      <p className={label}>{shown.length} of {rows.length} websites</p>
     </div>
   );
 }

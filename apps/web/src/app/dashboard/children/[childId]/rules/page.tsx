@@ -29,7 +29,7 @@ export default async function Page({ params, searchParams }: Props) {
       ? { start: child.allowed_start, end: child.allowed_end }
       : null;
   return (
-    <>
+    <div className="space-y-6">
       <BlockRulesView
         childId={childId}
         childName={child.name}
@@ -37,15 +37,13 @@ export default async function Page({ params, searchParams }: Props) {
         error={listed.ok ? (queryError ?? null) : listed.error}
         actions={{ addDomainAction, addCategoryAction, removeRuleAction }}
       />
-      <div className="mx-auto w-full max-w-6xl p-4 pt-0 sm:p-6 sm:pt-0">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <DailyLimitsCard
           childId={childId}
           limits={limits.ok ? limits.limits : []}
           error={limits.ok ? (limitsQueryError ?? null) : limits.error}
           action={saveLimitsAction}
         />
-      </div>
-      <div className="mx-auto w-full max-w-6xl p-4 pt-0 sm:p-6 sm:pt-0">
         <AllowedHoursCard
           childId={childId}
           hours={hours}
@@ -53,6 +51,6 @@ export default async function Page({ params, searchParams }: Props) {
           action={saveAllowedHoursAction}
         />
       </div>
-    </>
+    </div>
   );
 }

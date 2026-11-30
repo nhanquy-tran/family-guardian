@@ -80,7 +80,7 @@ describe("acceptance: restyle web app", () => {
     const b = readFileSync(join(root, "apps/web/src/styles/tokens.css"));
     expect(b.equals(a)).toBe(true);
     const layout = readFileSync(join(root, "apps/web/src/app/layout.tsx"), "utf8");
-    expect(layout).toContain("Inter");
+    expect(layout).toContain("Archivo"); // modern-visual-refresh (30 Nov) replaced Inter
     expect(layout).not.toMatch(/geist/i);
   });
 });

@@ -1,6 +1,6 @@
 import { ActionForm } from "./action-form";
 import type { ReactElement } from "react";
-import { alertError, buttonPrimary, card, cardTitle, input } from "./ui";
+import { alertError, buttonPrimary, card, cardTitle, eyebrow, input, label, muted } from "./ui";
 
 export type AllowedHoursCardProps = {
   childId: string;
@@ -17,28 +17,31 @@ function message(error: string): string {
 
 export function AllowedHoursCard({ childId, hours, error, action }: AllowedHoursCardProps): ReactElement {
   return (
-    <section className={card}>
-      <h2 className={cardTitle}>Allowed hours</h2>
-      <p className="mb-3 text-sm text-ink-2">
-        Browsing is paused outside this window, in your family timezone. Start and end must be set together; leave both
-        empty to remove the limit.
-      </p>
+    <section className={`${card} space-y-4`}>
+      <div>
+        <span className={eyebrow}>Allowed hours</span>
+        <h2 className={`${cardTitle} mb-1`}>When browsing is allowed</h2>
+        <p className={muted}>
+          Browsing is paused outside this window, in your family timezone. Start and end must be set together; leave both
+          empty to remove the limit.
+        </p>
+      </div>
       {error ? (
         <p role="alert" className={alertError}>
           {message(error)}
         </p>
       ) : null}
-      <ActionForm action={action} className="mt-3 flex flex-col gap-3">
+      <ActionForm action={action} className="flex flex-wrap items-end gap-3">
         <input type="hidden" name="childId" value={childId} />
-        <label className="flex items-center justify-between gap-3 text-sm text-ink">
-          <span>Start</span>
+        <label className="flex flex-col gap-1.5">
+          <span className={label}>Start</span>
           <input className={input} type="time" name="allowed_start" defaultValue={hours?.start} />
         </label>
-        <label className="flex items-center justify-between gap-3 text-sm text-ink">
-          <span>End</span>
+        <label className="flex flex-col gap-1.5">
+          <span className={label}>End</span>
           <input className={input} type="time" name="allowed_end" defaultValue={hours?.end} />
         </label>
-        <button type="submit" className={buttonPrimary}>
+        <button type="submit" className={`${buttonPrimary} sm:ml-auto`}>
           Save allowed hours
         </button>
       </ActionForm>

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { loadRecentActivity, summarizeRecent, type RecentInput } from "./recent-activity";
+import { loadRecentActivity, onlineSummary, summarizeRecent, type RecentInput } from "./recent-activity";
 
 const TZ = "Asia/Ho_Chi_Minh";
 const NOW = new Date("2026-11-29T02:00:00Z");
@@ -160,5 +160,16 @@ describe("loadRecentActivity", () => {
     for (const failOn of ["children", "devices", "domain_categories", "block_events", "rpc:usage_timeline"]) {
       expect((await loadRecentActivity(fakeClient(failOn).client, TZ, NOW)).status, failOn).toBe("error");
     }
+  });
+});
+
+describe("onlineSummary", () => {
+  const child = (name: string, activeNow: boolean) => ({ name, activeNow });
+  it("Overview status line", () => {
+    expect(onlineSummary([child("Max", true)])).toBe("Max is online now.");
+    expect(onlineSummary([child("Max", true), child("Leo", false), child("Mia", true)])).toBe("Max and Mia are online now.");
+    expect(onlineSummary([child("A", true), child("B", true), child("C", true)])).toBe("A, B and C are online now.");
+    expect(onlineSummary([child("Max", false)])).toBe("No one is online right now.");
+    expect(onlineSummary([])).toBeNull();
   });
 });

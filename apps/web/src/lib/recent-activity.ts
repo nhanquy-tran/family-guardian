@@ -147,3 +147,12 @@ export async function loadRecentActivity(client: SupabaseClient, tz: string, now
   }
   return { status: "ok", children: result };
 }
+
+/** One line for the overview heading: who is online now, or null when the family has no children. */
+export function onlineSummary(children: { name: string; activeNow: boolean }[]): string | null {
+  if (children.length === 0) return null;
+  const online = children.filter((c) => c.activeNow).map((c) => c.name);
+  if (online.length === 0) return "No one is online right now.";
+  if (online.length === 1) return `${online[0]} is online now.`;
+  return `${online.slice(0, -1).join(", ")} and ${online.at(-1)} are online now.`;
+}

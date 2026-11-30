@@ -22,7 +22,7 @@ export function DashboardNav({ currentPath }: { currentPath?: string }) {
   const hookPath = usePathname();
   const path = currentPath ?? hookPath;
   return (
-    <nav className="flex flex-wrap gap-2">
+    <nav className="flex flex-wrap gap-1">
       {DASHBOARD_NAV.map((item) => {
         const current = isCurrent(item.href, path);
         return (

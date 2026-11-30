@@ -17,17 +17,17 @@ export function DashboardShell({
 }) {
   return (
     <div className={container}>
-      <header className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-ground/80 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+      <header className="sticky top-0 z-10 -mx-4 -mt-4 mb-8 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line bg-ground/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:-mt-8 sm:px-8">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink">
+          <span className="flex items-center gap-2.5 text-[17px] font-medium tracking-[-0.03em] text-ink">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" width={28} height={28} loading="lazy" />
+            <img src="/icon.svg" alt="" width={26} height={26} loading="lazy" />
             Family Guardian
           </span>
           <DashboardNav currentPath={currentPath} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-ink-2">{familyName}</span>
+          <span className="font-mono text-[12px] uppercase tracking-[0.06em] text-ink-2">{familyName}</span>
           <Link href="/dashboard/settings" className={navLink}>
             Settings
           </Link>
