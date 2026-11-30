@@ -54,6 +54,8 @@ describe("CategoryMapView", () => {
 
   it("Confirmation messages", () => {
     expect(text(render({ changed: { domain: "vnexpress.net", from: "news", to: "education" } }))).toContain("vnexpress.net: News → Education");
+    expect(text(render({ changed: { domain: "kidsite.example", from: null, to: "education" } }))).toContain("kidsite.example: Education");
+    expect(text(render({ error: "something_else" }))).toContain("Your change could not be saved");
     expect(text(render({ reset: { domain: "vnexpress.net", category: "news" } }))).toMatch(/vnexpress\.net is back to News/);
   });
 

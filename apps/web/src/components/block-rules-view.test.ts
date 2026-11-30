@@ -59,5 +59,6 @@ describe("BlockRulesView", () => {
     expect(invalid).toContain("No sites blocked");
     expect(invalid).toMatch(/domain/i);
     expect(render({ rules: [], error: "duplicate" })).toContain("already blocked");
+    expect(render({ error: "something_else" })).toMatch(/could not be loaded or saved/i);
   });
 });
