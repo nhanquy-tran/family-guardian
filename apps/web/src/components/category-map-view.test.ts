@@ -114,3 +114,55 @@ describe("CategoryMapView", () => {
     }
   });
 });
+
+describe("CategoryMapView with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const READING = "7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const custom = [
+    { id: VIDEOS, name: "School videos" },
+    { id: READING, name: "Reading" },
+  ];
+
+  it("Your categories card: add, rename and delete forms", () => {
+    const html = render({ customCategories: custom });
+    const t = text(html);
+    expect(t).toContain("Your categories");
+    const add = forms(html).find((f) => f.includes("Add category"));
+    expect(add).toMatch(/name="name"/);
+    expect(add).toMatch(/maxLength="40"/);
+    for (const id of [VIDEOS, READING]) {
+      const own = forms(html).filter((f) => f.includes(`value="${id}"`));
+      expect(own.some((f) => f.includes("Rename")), id).toBe(true);
+      expect(own.some((f) => f.includes("Delete")), id).toBe(true);
+    }
+    expect(t.indexOf("Reading")).toBeLessThan(t.indexOf("School videos"));
+  });
+
+  it("Without custom categories the card only offers Add category", () => {
+    const html = render();
+    expect(text(html)).toContain("Your categories");
+    expect(forms(html).filter((f) => f.includes("Rename"))).toHaveLength(0);
+    expect(forms(html).some((f) => f.includes("Add category"))).toBe(true);
+  });
+
+  it("Move to lists custom categories after the built-in ones, and a custom site reads as its name", () => {
+    const row: MapRow = { ...CHANGED, domain: "youtube.com", category: VIDEOS, builtIn: "entertainment", override: { id: "ov-9", domain: "youtube.com" } };
+    const html = render({ checked: row, customCategories: custom });
+    const change = forms(html).find((f) => f.includes('name="from"')) ?? "";
+    const values = [...change.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]);
+    expect(values).toEqual([...CATEGORIES, READING, VIDEOS]);
+    expect(text(html)).toMatch(/youtube\.com is in School videos \(your change\)/);
+    expect(text(html)).not.toContain(VIDEOS);
+  });
+
+  it("Category errors are explained", () => {
+    expect(render({ error: "duplicate" })).toContain("A category with that name already exists");
+    expect(render({ error: "invalid_name" })).toContain("1 to 40 characters");
+    expect(render({ error: "too_many" })).toContain("up to 30");
+  });
+
+  it("A move into a custom category is confirmed with its name", () => {
+    const html = render({ customCategories: custom, changed: { domain: "youtube.com", from: "entertainment", to: VIDEOS } });
+    expect(text(html)).toContain("youtube.com: Entertainment → School videos");
+  });
+});

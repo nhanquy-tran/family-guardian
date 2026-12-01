@@ -149,3 +149,32 @@ describe("School hosts are built-in on the category map", () => {
     });
   });
 });
+
+describe("category map with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("A site moved into a custom category shows it as the family's change", () => {
+    const row = describeDomain("m.youtube.com", {
+      globalOverrides: {},
+      familyOverrides: [{ id: "ov-9", domain: "youtube.com", category: VIDEOS }],
+      visited: [],
+    });
+    expect(row).toMatchObject({ category: VIDEOS, builtIn: "entertainment", source: "family", override: { id: "ov-9", domain: "youtube.com" } });
+  });
+
+  it("Loader resolves custom rows and returns the family's categories", async () => {
+    const { client, calls } = fakeClient({
+      categoriesPages: [
+        [{ id: "ov-9", domain: "youtube.com", category: "other", family_id: "fam-1", custom_category_id: VIDEOS }],
+        [{ id: VIDEOS, name: "School videos" }],
+      ],
+    });
+    const result = await loadCategoryMap(client, "UTC");
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.rows.find((r) => r.domain === "youtube.com")?.category).toBe(VIDEOS);
+    expect(result.custom).toEqual([{ id: VIDEOS, name: "School videos" }]);
+    expect(calls.find((c) => c.target === "family_categories")?.ops.some(([m]) => m === "range")).toBe(true);
+    const broken = fakeClient({ categoriesPages: [[]], failOn: "family_categories" });
+    expect((await loadCategoryMap(broken.client, "UTC")).ok).toBe(false);
+  });
+});

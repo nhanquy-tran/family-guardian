@@ -1,25 +1,32 @@
-import { CATEGORIES, categorize, type Category } from "./categories";
+import { CATEGORIES, type Category } from "./categories";
+import { categoryKeyOf, type CategoryKey } from "./custom-categories";
 
 export type DayEntry = { day: string; domain: string; seconds: number };
 export type MinuteEntry = { minuteUtc: string; domain: string; seconds: number };
 export type SiteSummary = { domain: string; seconds: number; share: number };
+/** Seconds per built-in category (always present) and per custom category id (present when used). */
+export type CategoryTotals = Record<Category, number> & Record<CategoryKey, number>;
 export type DaySummary = {
   totalSeconds: number;
   topSites: SiteSummary[];
-  byCategory: Record<Category, number>;
+  byCategory: CategoryTotals;
 };
-export type WeekDay = { day: string; totalSeconds: number; byCategory: Record<Category, number> };
+export type WeekDay = { day: string; totalSeconds: number; byCategory: CategoryTotals };
 export type WeekSummary = { days: WeekDay[]; topSites: SiteSummary[] };
 /** A minute with usage: an absolute instant, or a minute of the local day (as returned by SQL). */
 export type TimelineRow =
   | { minuteUtc: string; domains: string[]; seconds: number[] }
   | { minuteOfDay: number; domains: string[]; seconds: number[] };
-export type TimelineSlot = { minuteOfDay: number; category: Category };
+export type TimelineSlot = { minuteOfDay: number; category: CategoryKey };
 
 const DAY_MS = 86_400_000;
 
-function emptyCategories(): Record<Category, number> {
-  return Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+function emptyCategories(): CategoryTotals {
+  return Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as CategoryTotals;
+}
+
+function add(totals: CategoryTotals, key: CategoryKey, seconds: number): void {
+  totals[key] = (totals[key] ?? 0) + seconds;
 }
 
 function partsIn(ms: number, tz: string) {
@@ -72,7 +79,7 @@ function topSites(totals: Map<string, number>, total: number): SiteSummary[] {
     .map(([domain, seconds]) => ({ domain, seconds, share: total > 0 ? Math.round((seconds / total) * 100) : 0 }));
 }
 
-type Overrides = Readonly<Record<string, Category>>;
+type Overrides = Readonly<Record<string, CategoryKey>>;
 
 export function summarizeDay(entries: { domain: string; seconds: number }[], overrides?: Overrides): DaySummary {
   const totals = new Map<string, number>();
@@ -80,7 +87,7 @@ export function summarizeDay(entries: { domain: string; seconds: number }[], ove
   let totalSeconds = 0;
   for (const e of entries) {
     totals.set(e.domain, (totals.get(e.domain) ?? 0) + e.seconds);
-    byCategory[categorize(e.domain, overrides)] += e.seconds;
+    add(byCategory, categoryKeyOf(e.domain, overrides), e.seconds);
     totalSeconds += e.seconds;
   }
   return { totalSeconds, topSites: topSites(totals, totalSeconds), byCategory };
@@ -99,7 +106,7 @@ export function summarizeWeek(entries: (DayEntry | MinuteEntry)[], tz: string, l
     const day = index.get("day" in e ? e.day : localDay(e.minuteUtc, tz));
     if (!day) continue;
     day.totalSeconds += e.seconds;
-    day.byCategory[categorize(e.domain, overrides)] += e.seconds;
+    add(day.byCategory, categoryKeyOf(e.domain, overrides), e.seconds);
     totals.set(e.domain, (totals.get(e.domain) ?? 0) + e.seconds);
     total += e.seconds;
   }
@@ -119,10 +126,10 @@ export function buildTimeline(rows: TimelineRow[], tz: string, day: string, over
     }
     const sums = emptyCategories();
     row.domains.forEach((domain, i) => {
-      sums[categorize(domain, overrides)] += row.seconds[i] ?? 0;
+      add(sums, categoryKeyOf(domain, overrides), row.seconds[i] ?? 0);
     });
-    let best: Category = CATEGORIES[0];
-    for (const c of CATEGORIES) if (sums[c] > sums[best]) best = c;
+    let best: CategoryKey = CATEGORIES[0];
+    for (const [c, seconds] of Object.entries(sums)) if (seconds > (sums[best] ?? 0)) best = c;
     slots.push({ minuteOfDay, category: best });
   }
   return slots.sort((a, b) => a.minuteOfDay - b.minuteOfDay);

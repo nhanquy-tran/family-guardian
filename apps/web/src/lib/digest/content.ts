@@ -1,4 +1,11 @@
-import { computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
+import {
+  computeFocusScore,
+  homeworkDomainsFor,
+  type Category,
+  type CategoryKey,
+  type CustomCategory,
+  type UsageEntry,
+} from "@fg/shared";
 import { cardLines, renderCardHtml, renderDigestHtml, summarizeActivity, type ActivityCard, type DigestBlock, type DigestDevice } from "./activity-card";
 import type { DuePeriod } from "./schedule";
 
@@ -29,8 +36,8 @@ export interface DigestSource {
   listSiteAccessIncidents(childIds: string[], start: string, end: string): Promise<DigestIncident[]>;
   /** Usage rows of one child in [start, end), rows `from` to `to` inclusive (a page). Rejects on failure. */
   readUsage(childId: string, start: string, end: string, from: number, to: number): Promise<UsageEntry[]>;
-  /** Category overrides of the family: global rows, then the family's own. Rejects on failure. */
-  listOverrides(familyId: string): Promise<Record<string, Category>>;
+  /** The family's category overrides (custom rows as their id) and custom categories (ADR 0026). Rejects on failure. */
+  listCategories?(familyId: string): Promise<{ overrides: Record<string, CategoryKey>; custom: CustomCategory[] }>;
   /** Browsers of the children's devices with their last heartbeat. Rejects on failure. */
   listDevices(childIds: string[]): Promise<DigestDevice[]>;
   /** Blocked attempts of the children's devices in [start, end). Rejects on failure. */
@@ -121,7 +128,8 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
   const formatter = timeFormatter(input.timezone, weekly);
   const clock = (iso: string) => formatter.format(new Date(iso)).replace(",", "");
 
-  const overrides = await source.listOverrides(input.familyId);
+  // Without the categories every card would be wrong, so a failed read fails the digest and the next run retries.
+  const categories = source.listCategories ? await source.listCategories(input.familyId) : { overrides: {}, custom: [] };
   const devices = children.length ? await source.listDevices(childIds).catch(() => null) : [];
   const blocks = children.length ? await source.listBlocks(childIds, period.start, period.end).catch(() => null) : [];
   const withDate = timeFormatter(input.timezone, true);
@@ -130,7 +138,7 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
     const inPeriod = t >= Date.parse(period.start) && t < Date.parse(period.end);
     return (inPeriod ? formatter : withDate).format(new Date(iso)).replace(",", "");
   };
-  const cardText = { window: weekly ? "Last 7 days" : "Last 24 hours", duration: formatDuration, when };
+  const cardText = { window: weekly ? "Last 7 days" : "Last 24 hours", duration: formatDuration, when, custom: categories.custom };
 
   const sections: string[] = [];
   const cards: string[] = [];
@@ -161,7 +169,7 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
       const usage = usageLines(entries, child);
       card = summarizeActivity(
         entries,
-        overrides,
+        categories.overrides,
         devices.filter((d) => d.childId === child.id),
         blocks.filter((b) => b.childId === child.id),
       );

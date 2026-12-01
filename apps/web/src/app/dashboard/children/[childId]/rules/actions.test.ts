@@ -206,3 +206,46 @@ describe("saveAllowedHoursAction", () => {
     expect(state.revalidatePath).not.toHaveBeenCalled();
   });
 });
+
+describe("custom categories on the rules page", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("blocks a custom category in its own table", async () => {
+    expect(await redirectOf(() => addCategoryAction(form({ childId: "child-1", category: VIDEOS })))).toBe(PATH);
+    expect(state.fake.writes()).toEqual([
+      { table: "child_custom_category_blocks", ops: [["insert", [{ child_id: "child-1", category_id: VIDEOS }]]] },
+    ]);
+  });
+
+  it("a custom category already blocked is a duplicate", async () => {
+    state.fake = fakeSupabase(byTable({ child_custom_category_blocks: { error: { code: "23505", message: "dup" } } }));
+    expect(await redirectOf(() => addCategoryAction(form({ childId: "child-1", category: VIDEOS })))).toBe(`${PATH}?error=duplicate`);
+  });
+
+  it("removes a custom category block of the given child", async () => {
+    state.fake = fakeSupabase(byTable({ child_custom_category_blocks: { data: [{ category_id: VIDEOS }], error: null } }));
+    expect(await redirectOf(() => removeRuleAction(form({ childId: "child-1", ruleId: `custom:${VIDEOS}` })))).toBe(PATH);
+    expect(state.fake.writes()).toEqual([
+      {
+        table: "child_custom_category_blocks",
+        ops: [["delete", []], ["eq", ["child_id", "child-1"]], ["eq", ["category_id", VIDEOS]], ["select", ["category_id"]]],
+      },
+    ]);
+    state.fake = fakeSupabase(anonymous, null);
+    expect(await redirectOf(() => removeRuleAction(form({ childId: "child-1", ruleId: `custom:${VIDEOS}` })))).toBe(`${PATH}?error=not_found`);
+    expect(await redirectOf(() => removeRuleAction(form({ childId: "child-1", ruleId: "custom:games" })))).toBe(`${PATH}?error=not_found`);
+  });
+
+  it("saves custom limits from the form next to the built-in ones", async () => {
+    expect(
+      await redirectOf(() => saveLimitsAction(form({ childId: "child-1", limit_games: "60", [`limit_${VIDEOS}`]: "30", limit_bogus: "10" }))),
+    ).toBe(PATH);
+    const custom = state.fake.writes().filter((w) => w.table === "child_custom_category_limits");
+    expect(custom).toEqual([
+      {
+        table: "child_custom_category_limits",
+        ops: [["upsert", [[{ child_id: "child-1", category_id: VIDEOS, minutes_per_day: 30 }], { onConflict: "child_id,category_id" }]]],
+      },
+    ]);
+  });
+});

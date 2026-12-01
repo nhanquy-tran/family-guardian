@@ -1,5 +1,14 @@
-import { categorize, CATEGORIES, dayRangeUtc, localDay, type Category } from "@fg/shared";
+import {
+  categoryKeyOf,
+  CATEGORIES,
+  dayRangeUtc,
+  localDay,
+  type CategoryKey,
+  type CategoryTotals,
+  type CustomCategory,
+} from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "./family-categories";
 import { ONLINE_THRESHOLD_MS } from "./devices/status";
 
 export const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -10,7 +19,7 @@ export type TimelineDayRow = { day: string; minuteOfDay: number; domains: string
 export type RecentInput = {
   tz: string;
   now: Date;
-  overrides: Readonly<Record<string, Category>>;
+  overrides: Readonly<Record<string, CategoryKey>>;
   devices: { browser: string; lastSeenAt: string | null }[];
   timeline: TimelineDayRow[];
   blocks: { domain: string; at: string }[];
@@ -20,18 +29,18 @@ export type RecentSummary = {
   activeNow: boolean;
   lastBrowsing: string | null;
   activeSeconds: number;
-  topSites: { domain: string; seconds: number; category: Category }[];
-  byCategory: Record<Category, number>;
+  topSites: { domain: string; seconds: number; category: CategoryKey }[];
+  byCategory: CategoryTotals;
   blocked: { domain: string; count: number }[];
 };
 export type ChildRecent = RecentSummary & { childId: string; name: string };
-export type RecentResult = { status: "ok"; children: ChildRecent[] } | { status: "error" };
+export type RecentResult = { status: "ok"; children: ChildRecent[]; custom?: CustomCategory[] } | { status: "error" };
 
 export function summarizeRecent(input: RecentInput): RecentSummary {
   const end = input.now.getTime();
   const start = end - WINDOW_MS;
   const totals = new Map<string, number>();
-  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+  const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as CategoryTotals;
   let lastBrowsingMs: number | null = null;
 
   for (const row of input.timeline) {
@@ -40,7 +49,8 @@ export function summarizeRecent(input: RecentInput): RecentSummary {
     row.domains.forEach((domain, i) => {
       const seconds = row.seconds[i] ?? 0;
       totals.set(domain, (totals.get(domain) ?? 0) + seconds);
-      byCategory[categorize(domain, input.overrides)] += seconds;
+      const key = categoryKeyOf(domain, input.overrides);
+      byCategory[key] = (byCategory[key] ?? 0) + seconds;
     });
     if (lastBrowsingMs === null || at > lastBrowsingMs) lastBrowsingMs = at;
   }
@@ -63,7 +73,7 @@ export function summarizeRecent(input: RecentInput): RecentSummary {
     topSites: [...totals.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, 5)
-      .map(([domain, seconds]) => ({ domain, seconds, category: categorize(domain, input.overrides) })),
+      .map(([domain, seconds]) => ({ domain, seconds, category: categoryKeyOf(domain, input.overrides) })),
     byCategory,
     blocked: [...blockCounts.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -97,13 +107,14 @@ export async function loadRecentActivity(client: SupabaseClient, tz: string, now
     client.from("devices").select("id, child_id, browser, last_seen_at").order("id").range(f, t),
   )) as { id: string; child_id: string; browser: string; last_seen_at: string | null }[] | null;
   const cats = (await readPages((f, t) =>
-    client.from("domain_categories").select("domain, category, family_id").order("domain").range(f, t),
-  )) as { domain: string; category: Category; family_id: string | null }[] | null;
-  if (!children || !devices || !cats) return { status: "error" };
+    client.from("domain_categories").select(OVERRIDE_COLUMNS).order("domain").range(f, t),
+  )) as OverrideRow[] | null;
+  const custom = (await readPages((f, t) => client.from("family_categories").select("id, name").order("name").range(f, t))) as
+    | CustomCategory[]
+    | null;
+  if (!children || !devices || !cats || !custom) return { status: "error" };
 
-  const overrides: Record<string, Category> = {};
-  for (const r of cats) if (r.family_id === null) overrides[r.domain.toLowerCase()] = r.category;
-  for (const r of cats) if (r.family_id !== null) overrides[r.domain.toLowerCase()] = r.category;
+  const overrides = mergeOverrideRows(cats);
 
   const result: ChildRecent[] = [];
   for (const child of children) {
@@ -147,7 +158,7 @@ export async function loadRecentActivity(client: SupabaseClient, tz: string, now
     });
     result.push({ childId: child.id, name: child.name, ...summary });
   }
-  return { status: "ok", children: result };
+  return { status: "ok", children: result, ...(custom.length > 0 ? { custom } : {}) };
 }
 
 /** One line for the overview heading: who is online now, or null when the family has no children. */

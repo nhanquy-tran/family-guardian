@@ -1,15 +1,16 @@
-import { categorize, CATEGORIES, localDay, type Category } from "@fg/shared";
+import { categoryKeyOf, CATEGORIES, isBuiltInCategory, localDay, type CategoryKey, type CustomCategory } from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DailyLimit } from "./daily-limits";
+import { mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "./family-categories";
 
-export type LimitRow = { category: Category; minutesPerDay: number; usedSeconds: number; reached: boolean };
+export type LimitRow = { category: CategoryKey; minutesPerDay: number; usedSeconds: number; reached: boolean };
 export type ChildLimits = {
   childId: string;
   name: string;
   allowedHours: { start: string; end: string } | null;
   rows: LimitRow[];
 };
-export type TodayLimitsResult = { status: "ok"; children: ChildLimits[] } | { status: "error" };
+export type TodayLimitsResult = { status: "ok"; children: ChildLimits[]; custom?: CustomCategory[] } | { status: "error" };
 
 const PAGE = 1000;
 
@@ -28,14 +29,15 @@ async function readPages(fetchPage: (from: number, to: number) => PromiseLike<Pa
 export function summarizeLimits(
   limits: DailyLimit[],
   usage: { domain: string; seconds: number }[],
-  overrides: Readonly<Record<string, Category>>,
+  overrides: Readonly<Record<string, CategoryKey>>,
 ): LimitRow[] {
-  const used = new Map<Category, number>();
+  const used = new Map<CategoryKey, number>();
   for (const u of usage) {
-    const category = categorize(u.domain, overrides);
+    const category = categoryKeyOf(u.domain, overrides);
     used.set(category, (used.get(category) ?? 0) + u.seconds);
   }
-  return CATEGORIES.flatMap((category) => {
+  const custom = limits.filter((l) => !isBuiltInCategory(l.category)).map((l) => l.category);
+  return [...CATEGORIES, ...custom].flatMap((category) => {
     const limit = limits.find((l) => l.category === category);
     if (!limit) return [];
     const usedSeconds = used.get(category) ?? 0;
@@ -44,7 +46,7 @@ export function summarizeLimits(
 }
 
 type ChildRow = { id: string; name: string; allowed_start: string | null; allowed_end: string | null };
-type LimitDbRow = { child_id: string; category: Category; minutes_per_day: number };
+type LimitDbRow = { child_id: string; category: CategoryKey; minutes_per_day: number };
 
 async function load(client: SupabaseClient, fallbackTz: string, now: Date): Promise<TodayLimitsResult> {
   const family = await client.from("families").select("timezone").maybeSingle();
@@ -60,18 +62,26 @@ async function load(client: SupabaseClient, fallbackTz: string, now: Date): Prom
   const limits = (await readPages((f, t) =>
     client.from("child_category_limits").select("child_id, category, minutes_per_day").order("child_id").range(f, t),
   )) as LimitDbRow[] | null;
+  const customLimits = (await readPages((f, t) =>
+    client.from("child_custom_category_limits").select("child_id, category_id, minutes_per_day").order("child_id").range(f, t),
+  )) as { child_id: string; category_id: string; minutes_per_day: number }[] | null;
   const cats = (await readPages((f, t) =>
-    client.from("domain_categories").select("domain, category, family_id").order("domain").range(f, t),
-  )) as { domain: string; category: Category; family_id: string | null }[] | null;
-  if (!children || !limits || !cats) return { status: "error" };
+    client.from("domain_categories").select(OVERRIDE_COLUMNS).order("domain").range(f, t),
+  )) as OverrideRow[] | null;
+  const custom = (await readPages((f, t) => client.from("family_categories").select("id, name").order("name").range(f, t))) as
+    | CustomCategory[]
+    | null;
+  if (!children || !limits || !customLimits || !cats || !custom) return { status: "error" };
 
-  const overrides: Record<string, Category> = {};
-  for (const r of cats) if (r.family_id === null) overrides[r.domain.toLowerCase()] = r.category;
-  for (const r of cats) if (r.family_id !== null) overrides[r.domain.toLowerCase()] = r.category;
+  const overrides = mergeOverrideRows(cats);
+  const allLimits: LimitDbRow[] = [
+    ...limits,
+    ...customLimits.map((l) => ({ child_id: l.child_id, category: l.category_id, minutes_per_day: l.minutes_per_day })),
+  ];
 
   const result: ChildLimits[] = [];
   for (const child of children) {
-    const own = limits
+    const own = allLimits
       .filter((l) => l.child_id === child.id)
       .map((l) => ({ category: l.category, minutesPerDay: l.minutes_per_day }));
     const allowedHours =
@@ -92,7 +102,7 @@ async function load(client: SupabaseClient, fallbackTz: string, now: Date): Prom
     }
     result.push({ childId: child.id, name: child.name, allowedHours, rows });
   }
-  return { status: "ok", children: result };
+  return { status: "ok", children: result, ...(custom.length > 0 ? { custom } : {}) };
 }
 
 /** Today's use of each child's daily limits; any failed read returns an error and no partial data. */

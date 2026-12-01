@@ -39,8 +39,15 @@ type Query = Record<string, string | string[] | undefined>;
 const html = (element: ReactElement) => renderToStaticMarkup(element);
 const query = (q: Query = {}) => Promise.resolve(q);
 const child = (childId = "child-1") => Promise.resolve({ childId });
+/** Custom category tables (#239) answer an empty list unless a test sets them. */
+const EMPTY_CUSTOM: Record<string, FakeResult> = {
+  family_categories: { data: [], error: null },
+  child_custom_category_limits: { data: [], error: null },
+  child_custom_category_blocks: { data: [], error: null },
+};
+
 const use = (results: Record<string, FakeResult | FakeResult[]>) => {
-  state.fake = fakeSupabase(byTable(results));
+  state.fake = fakeSupabase(byTable({ ...EMPTY_CUSTOM, ...results }));
 };
 
 beforeEach(() => {

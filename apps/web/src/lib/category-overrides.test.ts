@@ -133,3 +133,41 @@ describe("category override data access", () => {
     expect(await removeCategoryOverride(f.client, "ov-1")).toEqual({ ok: false, error: "failed" });
   });
 });
+
+describe("moving sites into and out of custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("Save into a custom category stores the id with category other", async () => {
+    const f = fakeClient();
+    expect(await saveCategoryOverride(f.client, "youtube.com", VIDEOS)).toEqual({ ok: true });
+    const upsert = f.op(f.writes()[0], "upsert");
+    expect(upsert?.[1][0]).toEqual({ family_id: "fam-1", domain: "youtube.com", category: "other", custom_category_id: VIDEOS });
+    expect(upsert?.[1][1]).toMatchObject({ onConflict: "family_id,domain" });
+  });
+
+  it("Another family's category is refused", async () => {
+    const f = fakeClient({ upsert: { data: null, error: { code: "23503", message: "fk" } } });
+    expect(await saveCategoryOverride(f.client, "youtube.com", VIDEOS)).toEqual({ ok: false, error: "invalid_category" });
+  });
+
+  it("Moving a site out of a custom category clears the id in one update", async () => {
+    const f = fakeClient({ select: { data: [{ custom_category_id: VIDEOS }], error: null } });
+    expect(await saveCategoryOverride(f.client, "youtube.com", "education")).toEqual({ ok: true });
+    const writes = f.writes();
+    expect(writes).toHaveLength(1);
+    expect(f.op(writes[0], "update")?.[1][0]).toEqual({ category: "education", custom_category_id: null });
+    expect(writes[0]?.ops).toContainEqual(["eq", ["family_id", "fam-1"]]);
+    expect(writes[0]?.ops).toContainEqual(["eq", ["domain", "youtube.com"]]);
+  });
+
+  it("A failed read of the current row writes nothing", async () => {
+    const f = fakeClient({ select: { data: null, error: DB_ERROR } });
+    expect(await saveCategoryOverride(f.client, "youtube.com", "education")).toEqual({ ok: false, error: "failed" });
+    expect(f.writes()).toHaveLength(0);
+  });
+
+  it("List returns a custom row under its category id", async () => {
+    const f = fakeClient({ select: { data: [{ id: "1", domain: "youtube.com", category: "other", custom_category_id: VIDEOS }], error: null } });
+    expect(await listCategoryOverrides(f.client)).toEqual({ ok: true, overrides: [{ id: "1", domain: "youtube.com", category: VIDEOS }] });
+  });
+});

@@ -52,7 +52,8 @@ type SourceOpts = {
   failUsageFor?: Record<string, number>; // childId -> page index (0-based) whose read rejects
   devices?: DigestDevice[];
   blocks?: (DigestBlock & { at: string })[];
-  overrides?: Record<string, Category>;
+  overrides?: Record<string, string>;
+  custom?: { id: string; name: string }[];
   failDevices?: boolean;
   failOverrides?: boolean;
 };
@@ -74,9 +75,9 @@ function fakeSource(opts: SourceOpts) {
   const listSiteAccessIncidents = vi.fn(async (childIds: string[], start: string, end: string) =>
     (opts.siteAccessIncidents ?? []).filter((i) => childIds.includes(i.childId) && inPeriod(i.startedAt, start, end)),
   );
-  const listOverrides = vi.fn(async (_familyId: string) => {
-    if (opts.failOverrides) throw new Error("overrides read failed");
-    return opts.overrides ?? {};
+  const listCategories = vi.fn(async (_familyId: string) => {
+    if (opts.failOverrides) throw new Error("categories read failed");
+    return { overrides: opts.overrides ?? {}, custom: opts.custom ?? [] };
   });
   const listDevices = vi.fn(async (childIds: string[]) => {
     if (opts.failDevices) throw new Error("devices read failed");
@@ -85,8 +86,8 @@ function fakeSource(opts: SourceOpts) {
   const listBlocks = vi.fn(async (childIds: string[], start: string, end: string) =>
     (opts.blocks ?? []).filter((b) => childIds.includes(b.childId) && inPeriod(b.at, start, end)).map(({ childId, domain }) => ({ childId, domain })),
   );
-  const source: DigestSource = { listChildren, listIncidents, listSiteAccessIncidents, readUsage, listOverrides, listDevices, listBlocks };
-  return { source, listChildren, listIncidents, listSiteAccessIncidents, readUsage, listOverrides, listDevices, listBlocks };
+  const source: DigestSource = { listChildren, listIncidents, listSiteAccessIncidents, readUsage, listCategories, listDevices, listBlocks };
+  return { source, listChildren, listIncidents, listSiteAccessIncidents, readUsage, listCategories, listDevices, listBlocks };
 }
 
 const build = (s: ReturnType<typeof fakeSource>, over: { period?: DuePeriod; timezone?: string; familyId?: string } = {}) =>
@@ -381,9 +382,23 @@ describe("buildDigest", () => {
     expect(text).toContain("Last connected: Firefox, 16:34");
     expect(text).toContain("Blocked attempts: tiktok.com × 2, roblox.com × 1");
     expect(text).toMatch(/By category: Education 10 min, Entertainment 8 min, Productivity 4 min/);
-    expect(s.listOverrides).toHaveBeenCalledWith("fam-a");
+    expect(s.listCategories).toHaveBeenCalledWith("fam-a");
     expect(s.listDevices).toHaveBeenCalledWith(["c-mia"]);
     expect(s.listBlocks).toHaveBeenCalledWith(["c-mia"], DAY.start, DAY.end);
+  });
+
+  it("A custom category reads as its name", async () => {
+    const AI = "7d3f1c2a-0b4e-4c5d-8e9f-a0b1c2d3e4f5";
+    const s = fakeSource({
+      families: { "fam-a": [child("c-mia", "Mia")] },
+      usage: { "c-mia": minutes("2026-11-17", "chatgpt.com", 4) },
+      overrides: { "chatgpt.com": AI },
+      custom: [{ id: AI, name: "AI tools" }],
+    });
+    const { text, html } = await build(s);
+    expect(html).toContain("AI tools");
+    expect(html).not.toContain(AI);
+    expect(text).toContain("By category: AI tools 4 min");
   });
 
   it("Weekly card covers the week", async () => {

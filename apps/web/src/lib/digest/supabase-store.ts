@@ -1,5 +1,6 @@
-import type { Category } from "@fg/shared";
+import type { Category, CustomCategory } from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "../family-categories";
 import { browserLabel } from "../devices/status";
 import type { DigestChild, DigestIncident, DigestSource } from "./content";
 import type { DigestStore } from "./send";
@@ -194,22 +195,24 @@ export function createDigestSource(client: SupabaseClient): DigestSource {
       return incidents;
     },
 
-    async listOverrides(familyId) {
-      const read = async (scope: "global" | "family") => {
-        const rows: { domain: string; category: Category }[] = [];
-        for (let from = 0; ; from += PAGE) {
-          const base = client.from("domain_categories").select("domain, category");
-          const scoped = scope === "global" ? base.is("family_id", null) : base.eq("family_id", familyId);
-          const { data, error } = await scoped.order("domain").range(from, from + PAGE - 1);
-          if (error || !data) fail("list categories");
-          rows.push(...(data as { domain: string; category: Category }[]));
-          if (data.length < PAGE) return rows;
-        }
-      };
-      const overrides: Record<string, Category> = {};
-      for (const r of await read("global")) overrides[r.domain.toLowerCase()] = r.category;
-      for (const r of await read("family")) overrides[r.domain.toLowerCase()] = r.category;
-      return overrides;
+    // Service role: every read names the family explicitly.
+    async listCategories(familyId) {
+      const rows: OverrideRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await client
+          .from("domain_categories")
+          .select(OVERRIDE_COLUMNS)
+          .or(`family_id.is.null,family_id.eq.${familyId}`)
+          .order("domain")
+          .order("family_id", { nullsFirst: true })
+          .range(from, from + PAGE - 1);
+        if (error || !data) fail("list categories");
+        rows.push(...(data as OverrideRow[]));
+        if (data.length < PAGE) break;
+      }
+      const { data: custom, error } = await client.from("family_categories").select("id, name").eq("family_id", familyId);
+      if (error || !custom) fail("list family categories");
+      return { overrides: mergeOverrideRows(rows), custom: (custom as CustomCategory[]).map(({ id, name }) => ({ id, name })) };
     },
 
     async listDevices(childIds) {

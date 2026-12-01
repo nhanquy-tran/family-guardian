@@ -1,13 +1,14 @@
-import { CATEGORIES, type Category, type DayEntry, type TimelineRow } from "@fg/shared";
+import { CATEGORIES, isBuiltInCategory, type Category, type CategoryKey, type CustomCategory, type DayEntry, type TimelineRow } from "@fg/shared";
+import { listFamilyCategories, mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "./family-categories";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type UsageView = "today" | "week";
 export type LoadUsageInput = { childId: string; tz: string; view: UsageView; today: string };
 export type UsageResult =
-  | { status: "ok"; days: DayEntry[]; timeline: TimelineRow[]; overrides: Record<string, Category> }
+  | { status: "ok"; days: DayEntry[]; timeline: TimelineRow[]; overrides: Record<string, CategoryKey>; custom?: CustomCategory[] }
   | { status: "not-found" }
   | { status: "error" };
-export type BarSegment = { category: Category; widthPercent: number };
+export type BarSegment = { category: CategoryKey; widthPercent: number };
 
 export const USAGE_ERROR_TEXT = "Could not load usage. Try again.";
 
@@ -22,6 +23,17 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   productivity: "#4338ca",
   other: "#6b7280",
 };
+
+/** Every custom category shares one neutral colour, distinct from Other's grey. */
+export const CUSTOM_CATEGORY_COLOR = "#78716c";
+
+export const categoryColor = (key: CategoryKey): string => (isBuiltInCategory(key) ? CATEGORY_COLORS[key] : CUSTOM_CATEGORY_COLOR);
+
+/** Keys with seconds: built-ins in list order, then custom keys in the order given. */
+export function usedCategoryKeys(byCategory: Readonly<Record<string, number>>): CategoryKey[] {
+  const custom = Object.keys(byCategory).filter((k) => !isBuiltInCategory(k));
+  return [...CATEGORIES, ...custom].filter((k) => (byCategory[k] ?? 0) > 0);
+}
 
 const PAGE_SIZE = 1000;
 
@@ -78,13 +90,12 @@ export async function loadUsage(client: SupabaseClient, input: LoadUsageInput): 
       seconds: Array.isArray(r.seconds) ? (r.seconds as number[]) : [],
     }));
   }
-  const { data: cats, error: catsError } = await client.from("domain_categories").select("domain, category, family_id");
+  const { data: cats, error: catsError } = await client.from("domain_categories").select(OVERRIDE_COLUMNS);
   if (catsError || !Array.isArray(cats)) return { status: "error" };
-  const rows = cats as { domain: string; category: Category; family_id: string | null }[];
-  const overrides: Record<string, Category> = {};
-  for (const r of rows) if (r.family_id === null) overrides[r.domain.toLowerCase()] = r.category;
-  for (const r of rows) if (r.family_id !== null) overrides[r.domain.toLowerCase()] = r.category;
-  return { status: "ok", days: entries, timeline, overrides };
+  const overrides = mergeOverrideRows(cats as OverrideRow[]);
+  const listed = await listFamilyCategories(client);
+  if (!listed.ok) return { status: "error" };
+  return { status: "ok", days: entries, timeline, overrides, ...(listed.categories.length > 0 ? { custom: listed.categories } : {}) };
 }
 
 export function formatDuration(seconds: number): string {
@@ -93,10 +104,10 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 }
 
-export function barSegments(byCategory: Record<Category, number>, weekMaxSeconds: number): BarSegment[] {
+export function barSegments(byCategory: Readonly<Record<string, number>>, weekMaxSeconds: number): BarSegment[] {
   if (weekMaxSeconds <= 0) return [];
-  return CATEGORIES.filter((c) => byCategory[c] > 0).map((category) => ({
+  return usedCategoryKeys(byCategory).map((category) => ({
     category,
-    widthPercent: (byCategory[category] / weekMaxSeconds) * 100,
+    widthPercent: ((byCategory[category] ?? 0) / weekMaxSeconds) * 100,
   }));
 }

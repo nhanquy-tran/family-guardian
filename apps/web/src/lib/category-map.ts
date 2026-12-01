@@ -1,11 +1,11 @@
-import { categorize, isSchoolHost, SEED_CATEGORIES, type Category } from "@fg/shared";
+import { categorize, isSchoolHost, SEED_CATEGORIES, type Category, type CategoryKey, type CustomCategory } from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CategoryOverride } from "./category-overrides";
 
 export type MapSource = "built-in" | "family" | "unlisted";
 export type MapRow = {
   domain: string;
-  category: Category;
+  category: CategoryKey;
   builtIn: Category;
   source: MapSource;
   override: { id: string; domain: string } | null;
@@ -16,7 +16,7 @@ export type MapInput = {
   familyOverrides: readonly CategoryOverride[];
   visited: readonly string[];
 };
-export type CategoryMapResult = { ok: true; rows: MapRow[]; input: MapInput } | { ok: false };
+export type CategoryMapResult = { ok: true; rows: MapRow[]; input: MapInput; custom: CustomCategory[] } | { ok: false };
 
 const PAGE = 1000;
 
@@ -74,13 +74,17 @@ async function readPages(fetchPage: (from: number, to: number) => PromiseLike<Pa
 /** Reads the family's categories and the sites its children visited in the last 7 days; null rows on any error. */
 export async function loadCategoryMap(client: SupabaseClient, tz: string): Promise<CategoryMapResult> {
   const cats = await readPages((from, to) =>
-    client.from("domain_categories").select("id, domain, category, family_id").order("domain").range(from, to),
+    client.from("domain_categories").select("id, domain, category, family_id, custom_category_id").order("domain").range(from, to),
   );
   if (!cats) return { ok: false };
-  const rows = cats as { id: string; domain: string; category: Category; family_id: string | null }[];
+  const rows = cats as { id: string; domain: string; category: Category; family_id: string | null; custom_category_id?: string | null }[];
   const globalOverrides: Record<string, Category> = {};
   for (const r of rows) if (r.family_id === null) globalOverrides[r.domain.toLowerCase()] = r.category;
-  const familyOverrides = rows.filter((r) => r.family_id !== null).map(({ id, domain, category }) => ({ id, domain, category }));
+  const familyOverrides = rows
+    .filter((r) => r.family_id !== null)
+    .map(({ id, domain, category, custom_category_id }) => ({ id, domain, category: custom_category_id || category }));
+  const custom = await readPages((from, to) => client.from("family_categories").select("id, name").order("name").range(from, to));
+  if (!custom) return { ok: false };
 
   const { data: children, error } = await client.from("children").select("id");
   if (error || !Array.isArray(children)) return { ok: false };
@@ -94,5 +98,5 @@ export async function loadCategoryMap(client: SupabaseClient, tz: string): Promi
     for (const d of days as { domain: string }[]) visited.add(String(d.domain).toLowerCase());
   }
   const input: MapInput = { globalOverrides, familyOverrides, visited: [...visited] };
-  return { ok: true, rows: buildCategoryMap(input), input };
+  return { ok: true, rows: buildCategoryMap(input), input, custom: custom as CustomCategory[] };
 }

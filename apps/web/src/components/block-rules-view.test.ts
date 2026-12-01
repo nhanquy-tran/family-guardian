@@ -62,3 +62,20 @@ describe("BlockRulesView", () => {
     expect(render({ error: "something_else" })).toMatch(/could not be loaded or saved/i);
   });
 });
+
+describe("BlockRulesView with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  it("Custom categories can be blocked and show their name", () => {
+    const html = render({
+      rules: [...RULES, { id: `custom:${VIDEOS}`, kind: "category", value: VIDEOS }],
+      customCategories: [{ id: VIDEOS, name: "School videos" }],
+    });
+    const select = /<select[\s\S]*?<\/select>/.exec(html)?.[0] ?? "";
+    const values = [...select.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]);
+    expect(values).toEqual([...CATEGORIES, VIDEOS]);
+    expect(select).toContain(">School videos<");
+    const list = html.slice(html.indexOf("<ul"));
+    expect(list).toContain("School videos");
+    expect(forms(html).filter((f) => f.includes(`custom:${VIDEOS}`))).toHaveLength(1);
+  });
+});

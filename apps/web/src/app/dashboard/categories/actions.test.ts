@@ -11,7 +11,7 @@ vi.mock("next/navigation", async () => (await import("../../../lib/testing/navig
 vi.mock("next/cache", () => ({ revalidatePath: state.revalidatePath }));
 vi.mock("../../../lib/supabase/server", () => ({ createClient: async () => state.fake.client }));
 
-import { removeAction, saveAction } from "./actions";
+import { createCategoryAction, deleteCategoryAction, removeAction, renameCategoryAction, saveAction } from "./actions";
 
 const PATH = "/dashboard/categories";
 const parent = { data: { family_id: "fam-1" }, error: null };
@@ -85,5 +85,45 @@ describe("removeAction", () => {
   it("surfaces a database error", async () => {
     state.fake = fakeSupabase(byTable({ domain_categories: { data: null, error: DB_ERROR } }));
     expect(await redirectOf(() => removeAction(form({ id: "ov-1" })))).toBe(`${PATH}?error=failed`);
+  });
+});
+
+describe("custom category actions", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("creates a category for the parent's family", async () => {
+    expect(await redirectOf(() => createCategoryAction(form({ name: " School videos " })))).toBe(PATH);
+    expect(state.fake.writes()).toEqual([{ table: "family_categories", ops: [["insert", [{ family_id: "fam-1", name: "School videos" }]]] }]);
+    expect(state.revalidatePath).toHaveBeenCalledWith(PATH);
+  });
+
+  it("reports an invalid, duplicate or failed create", async () => {
+    expect(await redirectOf(() => createCategoryAction(form({ name: "  " })))).toBe(`${PATH}?error=invalid_name`);
+    state.fake = fakeSupabase(byTable({ parents: parent, family_categories: { error: { code: "23505", message: "dup" } } }));
+    expect(await redirectOf(() => createCategoryAction(form({ name: "Reading" })))).toBe(`${PATH}?error=duplicate`);
+    state.fake = fakeSupabase(anonymous, null);
+    expect(await redirectOf(() => createCategoryAction(form({ name: "Reading" })))).toBe(`${PATH}?error=failed`);
+  });
+
+  it("renames and deletes by id", async () => {
+    state.fake = fakeSupabase(byTable({ family_categories: { data: [{ id: VIDEOS }], error: null } }));
+    expect(await redirectOf(() => renameCategoryAction(form({ id: VIDEOS, name: "Videos" })))).toBe(PATH);
+    expect(await redirectOf(() => deleteCategoryAction(form({ id: VIDEOS })))).toBe(PATH);
+    expect(state.fake.writes()).toEqual([
+      { table: "family_categories", ops: [["update", [{ name: "Videos" }]], ["eq", ["id", VIDEOS]], ["select", ["id"]]] },
+      { table: "family_categories", ops: [["delete", []], ["eq", ["id", VIDEOS]], ["select", ["id"]]] },
+    ]);
+  });
+
+  it("a category that is gone or foreign is not found", async () => {
+    state.fake = fakeSupabase(anonymous, null);
+    expect(await redirectOf(() => deleteCategoryAction(form({ id: VIDEOS })))).toBe(`${PATH}?error=not_found`);
+    expect(await redirectOf(() => renameCategoryAction(form({ id: VIDEOS, name: "x" })))).toBe(`${PATH}?error=not_found`);
+  });
+
+  it("moves a site into a custom category and confirms it", async () => {
+    expect(await redirectOf(() => saveAction(form({ domain: "youtube.com", category: VIDEOS, from: "entertainment" })))).toBe(
+      `${PATH}?domain=youtube.com&from=entertainment&to=${VIDEOS}`,
+    );
   });
 });

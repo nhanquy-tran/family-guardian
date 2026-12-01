@@ -138,3 +138,61 @@ describe("listDailyLimits", () => {
     }
   });
 });
+
+describe("daily limits on custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const READING = "7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+  it("Custom limits are saved in their own table", async () => {
+    const f = fakeClient();
+    expect(await saveDailyLimits(f.client, CHILD, { games: "60", [VIDEOS]: "30", [READING]: "" })).toEqual({ ok: true });
+    const custom = f.calls.filter((c) => c.table === "child_custom_category_limits");
+    const upsert = custom.find((c) => c.ops.some(([m]) => m === "upsert"));
+    expect(upsert?.ops.find(([m]) => m === "upsert")?.[1]).toEqual([
+      [{ child_id: CHILD, category_id: VIDEOS, minutes_per_day: 30 }],
+      { onConflict: "child_id,category_id" },
+    ]);
+    const del = custom.find((c) => c.ops.some(([m]) => m === "delete"));
+    expect(del?.ops).toContainEqual(["in", ["category_id", [READING]]]);
+    const builtIn = f.calls.find((c) => c.table === "child_category_limits" && c.ops.some(([m]) => m === "upsert"));
+    expect(JSON.stringify(builtIn?.ops)).not.toContain(VIDEOS);
+  });
+
+  it("Invalid custom minutes write nothing; a custom failure fails the save", async () => {
+    const f = fakeClient();
+    expect(await saveDailyLimits(f.client, CHILD, { [VIDEOS]: "4" })).toEqual({ ok: false, error: "invalid_minutes" });
+    expect(f.calls).toHaveLength(0);
+    const failing = fakeClient({ upsert: { error: DB_ERROR } });
+    expect(await saveDailyLimits(failing.client, CHILD, { [VIDEOS]: "30" })).toEqual({ ok: false, error: "failed" });
+  });
+
+  it("List includes custom limits after the built-in ones and fails closed", async () => {
+    const from = vi.fn((table: string) => {
+      const data =
+        table === "child_category_limits"
+          ? [{ category: "games", minutes_per_day: 60 }]
+          : [{ category_id: VIDEOS, minutes_per_day: 30 }];
+      const chain: Record<string, unknown> = {
+        then: (resolve: (v: Result) => unknown) => resolve({ data, error: null }),
+      };
+      for (const m of ["select", "eq"]) chain[m] = () => chain;
+      return chain;
+    });
+    expect(await listDailyLimits({ from } as unknown as Client, CHILD)).toEqual({
+      ok: true,
+      limits: [
+        { category: "games", minutesPerDay: 60 },
+        { category: VIDEOS, minutesPerDay: 30 },
+      ],
+    });
+    const failing = vi.fn((table: string) => {
+      const chain: Record<string, unknown> = {
+        then: (resolve: (v: Result) => unknown) =>
+          resolve(table === "child_custom_category_limits" ? { data: null, error: DB_ERROR } : { data: [], error: null }),
+      };
+      for (const m of ["select", "eq"]) chain[m] = () => chain;
+      return chain;
+    });
+    expect(await listDailyLimits({ from: failing } as unknown as Client, CHILD)).toEqual({ ok: false, error: "failed" });
+  });
+});

@@ -1,6 +1,6 @@
-import { categorize, CATEGORIES, type Category, type UsageEntry } from "@fg/shared";
+import { categoryKeyOf, type CategoryKey, type CustomCategory, type UsageEntry } from "@fg/shared";
 import { categoryLabel } from "../category-label";
-import { CATEGORY_COLORS } from "../usage";
+import { categoryColor, usedCategoryKeys } from "../usage";
 
 export type DigestDevice = { childId: string; browser: string; lastSeenAt: string | null };
 export type DigestBlock = { childId: string; domain: string };
@@ -8,8 +8,8 @@ export type DigestBlock = { childId: string; domain: string };
 export type ActivityCard = {
   activeSeconds: number;
   lastConnection: { browser: string; at: string } | null;
-  topSites: { domain: string; seconds: number; category: Category }[];
-  byCategory: { category: Category; seconds: number }[];
+  topSites: { domain: string; seconds: number; category: CategoryKey }[];
+  byCategory: { category: CategoryKey; seconds: number }[];
   blocked: { domain: string; count: number }[];
 };
 
@@ -17,16 +17,16 @@ const TOP_SITES = 5;
 
 export function summarizeActivity(
   entries: UsageEntry[],
-  overrides: Readonly<Record<string, Category>>,
+  overrides: Readonly<Record<string, CategoryKey>>,
   devices: DigestDevice[],
   blocks: DigestBlock[],
 ): ActivityCard {
   const byDomain = new Map<string, number>();
   for (const e of entries) byDomain.set(e.domain, (byDomain.get(e.domain) ?? 0) + e.seconds);
-  const perCategory = new Map<Category, number>();
+  const perCategory: Record<string, number> = {};
   for (const [domain, seconds] of byDomain) {
-    const category = categorize(domain, overrides);
-    perCategory.set(category, (perCategory.get(category) ?? 0) + seconds);
+    const category = categoryKeyOf(domain, overrides);
+    perCategory[category] = (perCategory[category] ?? 0) + seconds;
   }
   const counts = new Map<string, number>();
   for (const b of blocks) counts.set(b.domain, (counts.get(b.domain) ?? 0) + 1);
@@ -40,9 +40,9 @@ export function summarizeActivity(
     topSites: [...byDomain.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
       .slice(0, TOP_SITES)
-      .map(([domain, seconds]) => ({ domain, seconds, category: categorize(domain, overrides) })),
-    byCategory: CATEGORIES.filter((c) => (perCategory.get(c) ?? 0) > 0)
-      .map((category) => ({ category, seconds: perCategory.get(category) ?? 0 }))
+      .map(([domain, seconds]) => ({ domain, seconds, category: categoryKeyOf(domain, overrides) })),
+    byCategory: usedCategoryKeys(perCategory)
+      .map((category) => ({ category, seconds: perCategory[category] ?? 0 }))
       .sort((a, b) => b.seconds - a.seconds),
     blocked: [...counts.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -56,6 +56,8 @@ export type CardText = {
   duration: (seconds: number) => string;
   /** Formats a last-connection time. */
   when: (iso: string) => string;
+  /** The family's own categories, for their names. */
+  custom: readonly CustomCategory[];
 };
 
 export function cardLines(card: ActivityCard, t: CardText): string[] {
@@ -66,7 +68,7 @@ export function cardLines(card: ActivityCard, t: CardText): string[] {
       : `Blocked attempts: ${card.blocked.map((b) => `${b.domain} × ${b.count}`).join(", ")}`,
   ];
   if (card.byCategory.length > 0) {
-    lines.push(`By category: ${card.byCategory.map((c) => `${categoryLabel(c.category)} ${t.duration(c.seconds)}`).join(", ")}`);
+    lines.push(`By category: ${card.byCategory.map((c) => `${categoryLabel(c.category, t.custom)} ${t.duration(c.seconds)}`).join(", ")}`);
   }
   return lines;
 }
@@ -130,9 +132,9 @@ export function renderCardHtml(card: ActivityCard | null, h: CardHtml): string {
         .map(
           (s) =>
             `<tr><td style="${FONT}font-size:14px;color:${INK};padding:8px 0 0">${escapeHtml(s.domain)}</td>` +
-            `<td align="right" style="${FONT}font-size:11px;color:${INK_2};padding:8px 8px 0;${MONO}">${escapeHtml(categoryLabel(s.category))}</td>` +
+            `<td align="right" style="${FONT}font-size:11px;color:${INK_2};padding:8px 8px 0;${MONO}">${escapeHtml(categoryLabel(s.category, h.custom))}</td>` +
             `<td align="right" style="${FONT}font-size:14px;color:${INK_2};padding:8px 0 0;white-space:nowrap">${escapeHtml(h.duration(s.seconds))}</td></tr>` +
-            `<tr><td colspan="3">${barRow(max > 0 ? (s.seconds / max) * 100 : 0, CATEGORY_COLORS[s.category])}</td></tr>`,
+            `<tr><td colspan="3">${barRow(max > 0 ? (s.seconds / max) * 100 : 0, categoryColor(s.category))}</td></tr>`,
         )
         .join("")
     : `<tr><td style="${FONT}font-size:14px;color:${INK_2}">No browsing in this period</td></tr>`;
@@ -140,8 +142,8 @@ export function renderCardHtml(card: ActivityCard | null, h: CardHtml): string {
     .map(
       (c) =>
         `<tr><td style="${FONT}font-size:14px;color:${INK};padding:4px 0">` +
-        `<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${CATEGORY_COLORS[c.category]};margin-right:8px"></span>` +
-        `${escapeHtml(categoryLabel(c.category))}</td>` +
+        `<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:${categoryColor(c.category)};margin-right:8px"></span>` +
+        `${escapeHtml(categoryLabel(c.category, h.custom))}</td>` +
         `<td align="right" style="${FONT}font-size:14px;color:${INK_2};padding:4px 0">${escapeHtml(h.duration(c.seconds))}</td></tr>`,
     )
     .join("");

@@ -173,3 +173,28 @@ describe("onlineSummary", () => {
     expect(onlineSummary([])).toBeNull();
   });
 });
+
+describe("recent activity with custom categories", () => {
+  const NEWSY = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("A site in a custom category counts under the custom category", () => {
+    const s = summarizeRecent({ ...base, overrides: { "vnexpress.net": NEWSY } });
+    expect(s.topSites[0]).toEqual({ domain: "vnexpress.net", seconds: 180, category: NEWSY });
+    expect(s.byCategory[NEWSY]).toBe(180);
+    expect(s.byCategory.news).toBe(0);
+  });
+
+  it("Load reads the family's categories and their sites, and fails closed", async () => {
+    const f = fakeClient(undefined, {
+      domain_categories: [{ domain: "vnexpress.net", category: "other", family_id: "fam-1", custom_category_id: NEWSY }],
+      family_categories: [{ id: NEWSY, name: "Reading" }],
+      "rpc:usage_timeline": [{ minute_of_day: 480, domains: ["vnexpress.net"], seconds: [60] }],
+    });
+    const result = await loadRecentActivity(f.client, TZ, NOW);
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.custom).toEqual([{ id: NEWSY, name: "Reading" }]);
+    expect(result.children[0]?.topSites[0]?.category).toBe(NEWSY);
+    expect(f.calls.find((c) => c.target === "family_categories")?.ops.some(([m]) => m === "range")).toBe(true);
+    expect((await loadRecentActivity(fakeClient("family_categories").client, TZ, NOW)).status).toBe("error");
+  });
+});

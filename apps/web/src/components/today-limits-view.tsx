@@ -1,24 +1,25 @@
+import type { CustomCategory } from "@fg/shared";
 import type { ReactElement } from "react";
 import { categoryLabel } from "../lib/category-label";
 import type { ChildLimits, LimitRow, TodayLimitsResult } from "../lib/today-limits";
-import { CATEGORY_COLORS } from "../lib/usage";
+import { categoryColor } from "../lib/usage";
 import { alertError, bar, card, eyebrow, link, muted } from "./ui";
 
-function headlineOf(rows: LimitRow[]): string {
+function headlineOf(rows: LimitRow[], custom: readonly CustomCategory[]): string {
   if (rows.length === 0) return "No daily limits";
   const reached = rows.filter((r) => r.reached);
   if (reached.length === 0) return "Within limits";
-  if (reached.length === 1) return `${categoryLabel(reached[0]!.category)} limit reached`;
+  if (reached.length === 1) return `${categoryLabel(reached[0]!.category, custom)} limit reached`;
   return `${reached.length} limits reached`;
 }
 
-function Card({ child }: { child: ChildLimits }): ReactElement {
+function Card({ child, custom }: { child: ChildLimits; custom: readonly CustomCategory[] }): ReactElement {
   const rules = `/dashboard/children/${encodeURIComponent(child.childId)}/rules`;
   return (
     <section className={`${card} space-y-5`}>
       <div>
         <span className={eyebrow}>Today&apos;s limits · {child.name}</span>
-        <h2 className="text-[22px] font-normal tracking-[-0.02em] text-ink">{headlineOf(child.rows)}</h2>
+        <h2 className="text-[22px] font-normal tracking-[-0.02em] text-ink">{headlineOf(child.rows, custom)}</h2>
       </div>
       {child.rows.length > 0 ? (
         <ul className="space-y-4">
@@ -28,14 +29,14 @@ function Card({ child }: { child: ChildLimits }): ReactElement {
             return (
               <li key={r.category}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                  <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: CATEGORY_COLORS[r.category] }} />
-                  <span className="min-w-0 flex-1 text-ink">{categoryLabel(r.category)}</span>
+                  <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: categoryColor(r.category) }} />
+                  <span className="min-w-0 flex-1 text-ink">{categoryLabel(r.category, custom)}</span>
                   <span className={`tabular-nums ${r.reached ? "font-medium text-ink" : "text-ink-2"}`}>
                     {used} of {r.minutesPerDay} min
                   </span>
                 </div>
                 <div className={bar} aria-hidden>
-                  <div className="h-full rounded-pill" style={{ width: `${percent}%`, backgroundColor: CATEGORY_COLORS[r.category] }} />
+                  <div className="h-full rounded-pill" style={{ width: `${percent}%`, backgroundColor: categoryColor(r.category) }} />
                 </div>
               </li>
             );
@@ -68,7 +69,7 @@ export function TodayLimitsView({ result }: { result: TodayLimitsResult }): Reac
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {result.children.map((child) => (
-        <Card key={child.childId} child={child} />
+        <Card key={child.childId} child={child} custom={result.custom ?? []} />
       ))}
     </div>
   );

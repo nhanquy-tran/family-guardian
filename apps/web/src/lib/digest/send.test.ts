@@ -128,7 +128,6 @@ describe("handleDigestSend", () => {
         throw new Error("db down");
       },
       readUsage: async () => [],
-      listOverrides: async () => ({}),
       listDevices: async () => [],
       listBlocks: async () => [],
     };

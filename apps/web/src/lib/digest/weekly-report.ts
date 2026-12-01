@@ -1,4 +1,13 @@
-import { categorize, computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
+import {
+  categoryKeyOf,
+  computeFocusScore,
+  homeworkDomainsFor,
+  isBuiltInCategory,
+  type Category,
+  type CategoryKey,
+  type CustomCategory,
+  type UsageEntry,
+} from "@fg/shared";
 import { formatDuration, readAllUsage, type DigestChild, type DigestSource } from "./content";
 import type { ReportPeriod } from "./schedule";
 
@@ -13,7 +22,7 @@ export type BuildWeeklyReportInput = {
   period: ReportPeriod;
   /** Base URL without a trailing slash. */
   appUrl: string;
-  source: Pick<DigestSource, "listChildren" | "readUsage">;
+  source: Pick<DigestSource, "listChildren" | "readUsage" | "listCategories">;
   totals: WeeklyTotals;
 };
 
@@ -133,6 +142,15 @@ function renderHtml(reports: ChildReport[], appUrl: string, title: string): stri
 export async function buildWeeklyReport(input: BuildWeeklyReportInput): Promise<WeeklyReportMessage> {
   const { source, period } = input;
   const children = await source.listChildren(input.familyId);
+  // Without the family's categories the report still goes out, with built-in categories only (as before #239).
+  let categories: { overrides: Record<string, CategoryKey>; custom: CustomCategory[] } = { overrides: {}, custom: [] };
+  try {
+    if (source.listCategories) categories = await source.listCategories(input.familyId);
+  } catch {
+    categories = { overrides: {}, custom: [] };
+  }
+  const nameOf = (key: CategoryKey): string =>
+    isBuiltInCategory(key) ? key : (categories.custom.find((c) => c.id === key)?.name ?? "other");
 
   const loaded = await Promise.all(
     children.map(async (child) => {
@@ -163,7 +181,7 @@ export async function buildWeeklyReport(input: BuildWeeklyReportInput): Promise<
     for (const e of entries) {
       total += e.seconds;
       byDomain.set(e.domain, (byDomain.get(e.domain) ?? 0) + e.seconds);
-      const category = categorize(e.domain);
+      const category = nameOf(categoryKeyOf(e.domain, categories.overrides));
       byCategory.set(category, (byCategory.get(category) ?? 0) + e.seconds);
     }
     return {

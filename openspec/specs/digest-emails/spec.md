@@ -245,6 +245,12 @@ File: `apps/web/src/lib/digest/content.test.ts`
 - **WHEN** `buildDigest` runs for a daily period in `UTC`
 - **THEN** the HTML escapes the name, says `Last 24 hours`, `26 min`, `Firefox`, `16:34`, `tiktok.com × 2`, `roblox.com × 1`, lists exactly the top 5 sites in order with `chatgpt.com` as `Productivity`, bars of `100%` and `80%`, the categories, and the dashboard link
 
+#### Scenario: A custom category reads as its name
+File: `apps/web/src/lib/digest/content.test.ts`
+- **GIVEN** chatgpt.com moved into the family's custom category "AI tools"
+- **WHEN** `buildDigest` runs
+- **THEN** the HTML names `AI tools` and never shows the category id, and the text says `By category: AI tools 4 min`
+
 #### Scenario: Weekly card covers the week
 File: `apps/web/src/lib/digest/content.test.ts`
 - **WHEN** `buildDigest` runs for a weekly period for a child without devices or blocks

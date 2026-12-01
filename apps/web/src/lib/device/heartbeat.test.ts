@@ -557,3 +557,24 @@ describe("heartbeat other usage", () => {
     expect(res.body).toEqual({ rulesVersion: 3 });
   });
 });
+
+describe("heartbeat other custom usage", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("Custom category seconds go in otherCustomUsage, never in otherUsage", async () => {
+    const f = fakeStore({ other: { day: "2026-11-17", seconds: { games: 600 }, custom: { [VIDEOS]: 120 } } });
+    const res = await call(f);
+    expect(res.body).toEqual({
+      rulesVersion: 3,
+      otherUsage: { day: "2026-11-17", seconds: { games: 600 } },
+      otherCustomUsage: { day: "2026-11-17", seconds: { [VIDEOS]: 120 } },
+    });
+    expect(HeartbeatResponse.parse(res.body)).toEqual({ rulesVersion: 3 });
+  });
+
+  it("Invalid custom seconds are left out", async () => {
+    const f = fakeStore({ other: { day: "2026-11-17", seconds: { games: 600 }, custom: { games: 5 } } });
+    const res = await call(f);
+    expect(res.body).toEqual({ rulesVersion: 3, otherUsage: { day: "2026-11-17", seconds: { games: 600 } } });
+  });
+});

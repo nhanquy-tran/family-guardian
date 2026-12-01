@@ -1,11 +1,19 @@
-import { categorize, MAX_RULE_DOMAINS, type Category, type OtherUsage } from "@fg/shared";
+import {
+  categoryKeyOf,
+  isCustomCategoryId,
+  MAX_CUSTOM_CATEGORIES,
+  MAX_RULE_DOMAINS,
+  type Category,
+  type CategoryKey,
+} from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { HeartbeatStore } from "./heartbeat";
+import type { OtherUsageWithCustom } from "./other-usage";
 import type { RulesStore } from "./rules-endpoint";
 
 const PAGE = 1000;
 
-async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise<OtherUsage | null> {
+async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise<OtherUsageWithCustom | null> {
   const { data: rows, error } = await client.rpc("device_other_usage", { p_device_id: deviceId });
   if (error) throw error;
   const usage = (rows ?? []) as { day: string; domain: string | null; seconds: number | string }[];
@@ -21,11 +29,11 @@ async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise
   const familyId = (dev?.children as unknown as { family_id: string } | null)?.family_id;
   if (!familyId) return null;
 
-  const overrideRows: { family_id: string | null; domain: string; category: Category }[] = [];
+  const overrideRows: { family_id: string | null; domain: string; category: Category; custom_category_id?: string | null }[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error: ovError } = await client
       .from("domain_categories")
-      .select("family_id, domain, category")
+      .select("family_id, domain, category, custom_category_id")
       .or(`family_id.is.null,family_id.eq.${familyId}`)
       .order("domain")
       .order("family_id", { nullsFirst: true })
@@ -34,17 +42,19 @@ async function loadOtherUsage(client: SupabaseClient, deviceId: string): Promise
     overrideRows.push(...((data ?? []) as typeof overrideRows));
     if ((data ?? []).length < PAGE) break;
   }
-  const overrides: Record<string, Category> = {};
+  const overrides: Record<string, CategoryKey> = {};
   for (const row of overrideRows) if (row.family_id === null) overrides[row.domain] = row.category;
-  for (const row of overrideRows) if (row.family_id !== null) overrides[row.domain] = row.category;
+  for (const row of overrideRows) if (row.family_id !== null) overrides[row.domain] = row.custom_category_id || row.category;
 
   const seconds: Partial<Record<Category, number>> = {};
+  const custom: Record<string, number> = {};
   for (const row of usage) {
     if (row.domain === null) continue;
-    const category = categorize(row.domain, overrides);
-    seconds[category] = (seconds[category] ?? 0) + Number(row.seconds);
+    const key = categoryKeyOf(row.domain, overrides);
+    if (isCustomCategoryId(key)) custom[key] = (custom[key] ?? 0) + Number(row.seconds);
+    else seconds[key as Category] = (seconds[key as Category] ?? 0) + Number(row.seconds);
   }
-  return { day: first.day, seconds };
+  return Object.keys(custom).length > 0 ? { day: first.day, seconds, custom } : { day: first.day, seconds };
 }
 
 export function createHeartbeatStore(client: SupabaseClient): HeartbeatStore {
@@ -132,7 +142,7 @@ export function createRulesStore(client: SupabaseClient): RulesStore {
     async listCategoryOverrides(familyId) {
       const { data, error } = await client
         .from("domain_categories")
-        .select("family_id, domain, category")
+        .select("family_id, domain, category, custom_category_id")
         .or(`family_id.is.null,family_id.eq.${familyId}`)
         .limit(MAX_RULE_DOMAINS);
       if (error) throw error;
@@ -140,7 +150,37 @@ export function createRulesStore(client: SupabaseClient): RulesStore {
         familyId: row.family_id as string | null,
         domain: row.domain as string,
         category: row.category as Category,
+        customCategoryId: (row.custom_category_id as string | null | undefined) ?? null,
       }));
+    },
+    async listCustomCategories(familyId) {
+      const { data, error } = await client
+        .from("family_categories")
+        .select("id, name")
+        .eq("family_id", familyId)
+        .order("created_at")
+        .order("id")
+        .limit(MAX_CUSTOM_CATEGORIES);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({ id: row.id as string, name: row.name as string }));
+    },
+    async listCustomLimits(childId) {
+      const { data, error } = await client
+        .from("child_custom_category_limits")
+        .select("category_id, minutes_per_day")
+        .eq("child_id", childId)
+        .limit(MAX_CUSTOM_CATEGORIES);
+      if (error) throw error;
+      return (data ?? []).map((row) => ({ id: row.category_id as string, minutesPerDay: row.minutes_per_day as number }));
+    },
+    async listCustomBlocks(childId) {
+      const { data, error } = await client
+        .from("child_custom_category_blocks")
+        .select("category_id")
+        .eq("child_id", childId)
+        .limit(MAX_CUSTOM_CATEGORIES);
+      if (error) throw error;
+      return (data ?? []).map((row) => row.category_id as string);
     },
     otherUsage: (deviceId) => loadOtherUsage(client, deviceId),
   };
