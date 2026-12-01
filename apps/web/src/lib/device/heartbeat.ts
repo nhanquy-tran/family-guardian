@@ -4,6 +4,7 @@ import {
   OtherUsage as OtherUsageSchema,
   MAX_BLOCKED_ATTEMPTS,
   MAX_HEARTBEAT_ENTRIES,
+  reportedSite,
   UsageEntry,
   type HeartbeatResponse,
   type OtherUsage,
@@ -47,7 +48,7 @@ function keepEntry(raw: unknown, nowMinute: number): { minuteUtc: string; domain
   const ms = Date.parse(minuteUtc);
   if (Number.isNaN(ms) || ms % MINUTE_MS !== 0) return null;
   if (ms < nowMinute - MAX_AGE_MS || ms > nowMinute + MAX_AHEAD_MS) return null;
-  if (!DOMAIN.test(domain)) return null;
+  if (!DOMAIN.test(domain) || reportedSite(domain) !== domain) return null;
   return { minuteUtc: new Date(ms).toISOString(), domain, seconds };
 }
 

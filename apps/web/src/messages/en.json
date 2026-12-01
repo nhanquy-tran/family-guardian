@@ -111,7 +111,7 @@
     "title": "Frequently asked questions",
     "privacyLink": "Read the privacy page",
     "q1": "What does Family Guardian collect?",
-    "a1": "Only the domain of each website (for example example.com) and the seconds spent on it, plus the browser, Windows and the extension version. It never collects full URLs, page titles, page content, searches, keystrokes or screenshots.",
+    "a1": "Only the domain of each website (for example example.com; for a few large sites with many services, such as Google, the service name too, like docs.google.com) and the seconds spent on it, plus the browser, Windows and the extension version. It never collects full URLs, page titles, page content, searches, keystrokes or screenshots.",
     "q2": "Which browsers and systems work?",
     "a2": "Chrome, Edge and Brave on Windows laptops.",
     "q3": "Can my child turn off Family Guardian?",

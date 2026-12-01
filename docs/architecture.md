@@ -53,7 +53,7 @@ alerts(id, device_id, kind, sent_at, incident_last_seen_at, emailed_at, resolved
 digest_runs(family_id, frequency, period_start, claimed_at)  -- one claim per digest, service role only; purged after 90 days
 ```
 
-- Only the **registrable domain** (e.g. `youtube.com`) and seconds are stored. No URLs, titles, content, keystrokes or screenshots.
+- Only the **registrable domain** (e.g. `youtube.com`) and seconds are stored; for the multi-service domains in `SERVICE_DOMAINS` (Google, Microsoft, Live, Office, Apple, Yahoo) the one-label hostname such as `docs.google.com` (`reportedSite`, ADR 0005 amendment). No URLs, titles, content, keystrokes or screenshots.
 - Retention: 13 months for usage and for `block_events` (blocked domain plus time), then deleted by the `purge-old-data` pg_cron job (`purge_old_data`, daily 03:23 UTC).
 - Block rules: a `domain` rule is a bare hostname kept as typed (blocking `docs.google.com` does not block `google.com`); a `category` rule is one of the 9 categories. Both are checked in the database.
 - A new parent-editable `children` column needs a column grant too (parents have column-level update rights, see the heartbeat migration).

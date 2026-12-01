@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   MAX_RULE_DOMAINS,
   OtherUsage as OtherUsageSchema,
+  SEED_CATEGORIES,
   type Category,
   type OtherUsage,
   type UsageEntry,
@@ -145,13 +146,23 @@ export function buildLimitRules(blocked: Record<string, Category>, firstId: numb
   return Object.keys(blocked)
     .sort()
     .slice(0, room)
-    .map((domain, i) => ({
-      id: firstId + i,
-      priority: 1,
-      action: { type: "redirect", redirect: { extensionPath: `/blocked.html?d=${domain}&c=${blocked[domain]}` } },
-      condition: { requestDomains: [domain], resourceTypes: ["main_frame"] },
-    }));
+    .map((domain, i) => {
+      const excluded = seedHosts.filter((host) => host.endsWith(`.${domain}`) && !Object.hasOwn(blocked, host));
+      return {
+        id: firstId + i,
+        priority: 1,
+        action: { type: "redirect", redirect: { extensionPath: `/blocked.html?d=${domain}&c=${blocked[domain]}` } },
+        condition: {
+          requestDomains: [domain],
+          ...(excluded.length > 0 ? { excludedRequestDomains: excluded } : {}),
+          resourceTypes: ["main_frame"],
+        },
+      };
+    });
 }
+
+/** Built-in hosts, sorted: a limit rule on a domain leaves out those under it that are not limit-blocked themselves. */
+const seedHosts = Object.keys(SEED_CATEGORIES).sort();
 
 export function evaluateLimitBlocks(input: {
   limits: unknown;

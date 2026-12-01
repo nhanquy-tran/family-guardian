@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <main className={`${container} max-w-3xl`}>
       <article className={`${card} space-y-6 leading-relaxed`}>
       <h1 className={pageTitle}>Privacy policy</h1>
-      <p className="text-sm text-ink-2">Last updated: 17 November 2026</p>
+      <p className="text-sm text-ink-2">Last updated: 1 December 2026</p>
 
       <p>
         Family Guardian helps parents see which websites their child uses on a computer, for how long, and to block
@@ -21,7 +21,12 @@ export default function PrivacyPage() {
 
       <h2 className="text-xl font-semibold">What the extension collects</h2>
       <ul className="list-disc space-y-1 pl-6">
-        <li>The website domain of the active tab (for example <code>youtube.com</code>)</li>
+        <li>
+          The website domain of the active tab (for example <code>youtube.com</code>). For a few sites that run many
+          services under one domain (<code>google.com</code>, <code>microsoft.com</code>, <code>live.com</code>,{" "}
+          <code>office.com</code>, <code>apple.com</code> and <code>yahoo.com</code>) the domain includes the service
+          name, for example <code>docs.google.com</code>, but never the page address.
+        </li>
         <li>Seconds of use per minute for that domain, while the person was active</li>
         <li>The blocked domain, with the time, when a parent&apos;s rule blocked a site</li>
         <li>The browser name, the operating system name and the extension version</li>

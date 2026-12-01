@@ -150,7 +150,7 @@ Each kept entry SHALL be stored as a `usage_minutes` row `{ device_id, minute_ut
 - **THEN** exactly one row exists for that key with seconds `45`
 
 ### Requirement: Invalid, stale, future and malformed entries are skipped
-Every entry SHALL be validated on its own with `UsageEntry`. An entry SHALL be skipped, without error, when it fails `UsageEntry`, is older than the current UTC minute minus 7 days, is later than the current UTC minute plus 5 minutes (clock drift), is not a whole minute, or has a `domain` not matching `^[a-z0-9-]+(\.[a-z0-9-]+)+$`. The other entries SHALL be stored and the response SHALL be `200`.
+Every entry SHALL be validated on its own with `UsageEntry` and skipped, without error, when it fails it, is older than the current UTC minute minus 7 days, is over 5 minutes ahead, is not a whole minute, has a `domain` not matching `^[a-z0-9-]+(\.[a-z0-9-]+)+$`, or has a `domain` other than `reportedSite(domain)`. The other entries SHALL be stored and the response SHALL be `200`.
 
 #### Scenario: One invalid entry among valid ones
 - **GIVEN** a valid token
@@ -191,6 +191,12 @@ Every entry SHALL be validated on its own with `UsageEntry`. An entry SHALL be s
 - **WHEN** it sends entries with domains `localhost`, `YouTube.com`, `youtube.com/watch` and `youtube.com`
 - **THEN** only the `youtube.com` row is upserted
 - **AND** the response is `200`
+
+#### Scenario: Service hostnames accepted, other hostnames skipped
+File: `apps/web/src/lib/device/heartbeat.test.ts`
+- **GIVEN** a valid token
+- **WHEN** it sends entries with domains `docs.google.com`, `outlook.live.com`, `google.com`, `bbc.co.uk`, `192.168.1.10`, `foo.example.com`, `www.google.com`, `a.docs.google.com` and `www.youtube.com`
+- **THEN** only the rows for `docs.google.com`, `outlook.live.com`, `google.com`, `bbc.co.uk` and `192.168.1.10` are upserted, the response is `200` and `log` reports 4 skipped
 
 #### Scenario: All entries skipped
 - **GIVEN** a valid token

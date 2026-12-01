@@ -1,4 +1,4 @@
-import { registrableDomain, type UsageEntry } from "@fg/shared";
+import { reportedSiteOfUrl, type UsageEntry } from "@fg/shared";
 
 export type IdleState = "active" | "idle" | "locked";
 
@@ -13,7 +13,7 @@ export interface TrackerState {
   domain: string | null;
   focused: boolean;
   idle: IdleState;
-  /** minute start (ms epoch, as string) -> registrable domain -> accumulated ms */
+  /** minute start (ms epoch, as string) -> reported site -> accumulated ms */
   minutes: Record<string, Record<string, number>>;
 }
 
@@ -57,7 +57,7 @@ export function applyEvent(state: TrackerState, event: TrackerEvent): TrackerSta
   const next: TrackerState = { ...state, minutes, lastAt: event.at };
   switch (event.type) {
     case "tab":
-      next.domain = event.url === null ? null : registrableDomain(event.url);
+      next.domain = event.url === null ? null : reportedSiteOfUrl(event.url);
       break;
     case "focus":
       next.focused = event.focused;
