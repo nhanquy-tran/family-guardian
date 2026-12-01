@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   fake: null as unknown as ReturnType<typeof fakeSupabase>,
   loadUsage: vi.fn(),
   loadFocusOverview: vi.fn(),
+  loadTodayLimits: vi.fn(),
 }));
 
 vi.mock("next/navigation", async () => ({
@@ -23,6 +24,7 @@ vi.mock("../../lib/usage", async (importOriginal) => ({
   loadUsage: state.loadUsage,
 }));
 vi.mock("../../lib/focus-overview", () => ({ loadFocusOverview: state.loadFocusOverview }));
+vi.mock("../../lib/today-limits", () => ({ loadTodayLimits: state.loadTodayLimits }));
 
 import OverviewPage from "./page";
 import CategoriesPage from "./categories/page";
@@ -45,6 +47,8 @@ beforeEach(() => {
   use({});
   state.loadUsage.mockReset();
   state.loadFocusOverview.mockReset();
+  state.loadTodayLimits.mockReset();
+  state.loadTodayLimits.mockResolvedValue({ status: "ok", children: [] });
 });
 
 describe("rules page", () => {
@@ -241,6 +245,26 @@ describe("overview page", () => {
     expect(out).toContain('href="/dashboard/categories"');
     expect(out).not.toContain("could not be loaded");
     expect(out).not.toMatch(/online/);
+  });
+
+  it("shows each child's limits for today in the page timezone", async () => {
+    state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
+    state.loadTodayLimits.mockResolvedValue({
+      status: "ok",
+      children: [{ childId: "c1", name: "Leo", allowedHours: null, rows: [{ category: "games", minutesPerDay: 60, usedSeconds: 600, reached: false }] }],
+    });
+    const out = html(await OverviewPage({ searchParams: query({ tz: "Asia/Ho_Chi_Minh" }) }));
+    expect(state.loadTodayLimits.mock.calls[0]?.[1]).toBe("Asia/Ho_Chi_Minh");
+    expect(out).toContain("10 of 60 min");
+    expect(out).toContain('href="/dashboard/children/c1/rules"');
+  });
+
+  it("Failure keeps the overview", async () => {
+    state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
+    state.loadTodayLimits.mockResolvedValue({ status: "error" });
+    const out = html(await OverviewPage({ searchParams: query() }));
+    expect(out).toContain("Could not load today&#x27;s limits.");
+    expect(out).toContain(">Overview</h1>");
   });
 
   it("leaves out the status line when recent activity fails", async () => {
