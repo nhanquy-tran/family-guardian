@@ -109,4 +109,8 @@ describe("faq page", () => {
       expect(raw(l)["faq.a1"], l).not.toBe(raw("en")["faq.a1"]);
     }
   });
+
+  it("Example in every language", () => {
+    for (const l of LOCALES) expect(getMessages(l).faq.a1, l).toContain("docs.google.com");
+  });
 });

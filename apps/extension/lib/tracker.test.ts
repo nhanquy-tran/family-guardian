@@ -113,9 +113,29 @@ describe("tracker", () => {
     it("tab switch splits time between domains", () => {
       const s = run([tab(T + 25 * S, "https://docs.google.com/document/d/1"), tick(T + 60 * S)], focusedOn(YT));
       expect(take(s, T + 60 * S).entries).toEqual([
-        { minuteUtc: M10, domain: "google.com", seconds: 35 },
+        { minuteUtc: M10, domain: "docs.google.com", seconds: 35 },
         { minuteUtc: M10, domain: "youtube.com", seconds: 25 },
       ]);
+    });
+
+    it("service hostnames stay apart and collapse deeper labels", () => {
+      const s = run(
+        [
+          tab(T + 20 * S, "https://a.b.docs.google.com/x"),
+          tab(T + 30 * S, "https://docs.google.com/y"),
+          tab(T + 40 * S, "https://www.google.com/search?q=secret"),
+          tick(T + 60 * S),
+        ],
+        focusedOn("https://mail.google.com/mail/u/0"),
+      );
+      const { state, entries } = take(s, T + 60 * S);
+      expect(entries).toEqual([
+        { minuteUtc: M10, domain: "docs.google.com", seconds: 20 },
+        { minuteUtc: M10, domain: "google.com", seconds: 20 },
+        { minuteUtc: M10, domain: "mail.google.com", seconds: 20 },
+      ]);
+      const json = JSON.stringify(s) + JSON.stringify(state) + JSON.stringify(entries);
+      for (const secret of ["search", "secret", "a.b.docs"]) expect(json).not.toContain(secret);
     });
 
     it("subdomains are merged into one entry", () => {

@@ -53,6 +53,13 @@ describe("category override data access", () => {
     expect(upsert?.[1][1]).toMatchObject({ onConflict: "family_id,domain" });
   });
 
+  it("Moving docs.google.com", async () => {
+    const f = fakeClient();
+    expect(await saveCategoryOverride(f.client, "https://docs.google.com/document/d/1", "education")).toEqual({ ok: true });
+    const upsert = f.op(f.writes()[0], "upsert");
+    expect(upsert?.[1][0]).toEqual({ family_id: "fam-1", domain: "docs.google.com", category: "education" });
+  });
+
   it("Invalid input is not written", async () => {
     const f = fakeClient();
     expect(await saveCategoryOverride(f.client, "localhost", "games")).toEqual({ ok: false, error: "invalid_domain" });
