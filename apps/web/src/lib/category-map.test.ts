@@ -120,6 +120,26 @@ describe("loadCategoryMap", () => {
   });
 });
 
+describe("The category map checks and moves service hostnames", () => {
+  it("docs.google.com on the map", () => {
+    const google = { id: "ov-g", domain: "google.com", category: "games" as const };
+    const docs = { id: "ov-d", domain: "docs.google.com", category: "education" as const };
+    const input = (familyOverrides: MapInput["familyOverrides"]): MapInput => ({ globalOverrides: {}, familyOverrides, visited: [] });
+    expect(describeDomain("docs.google.com", input([]))).toMatchObject({ category: "productivity", source: "built-in" });
+    expect(describeDomain("docs.google.com", input([google]))).toMatchObject({
+      category: "games",
+      builtIn: "productivity",
+      source: "family",
+      override: { id: "ov-g", domain: "google.com" },
+    });
+    expect(describeDomain("docs.google.com", input([google, docs]))).toMatchObject({
+      category: "education",
+      source: "family",
+      override: { id: "ov-d", domain: "docs.google.com" },
+    });
+  });
+});
+
 describe("School hosts are built-in on the category map", () => {
   it("Visited school site", () => {
     expect(describeDomain("vinschool.edu.vn", { globalOverrides: {}, familyOverrides: [], visited: [] })).toMatchObject({

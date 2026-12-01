@@ -6,7 +6,10 @@ import {
   type CustomCategory,
   type UsageEntry,
 } from "@fg/shared";
+import { cardLines, renderCardHtml, renderDigestHtml, summarizeActivity, type ActivityCard, type DigestBlock, type DigestDevice } from "./activity-card";
 import type { DuePeriod } from "./schedule";
+
+export type { DigestBlock, DigestDevice } from "./activity-card";
 
 export type DigestChild = {
   id: string;
@@ -35,6 +38,10 @@ export interface DigestSource {
   readUsage(childId: string, start: string, end: string, from: number, to: number): Promise<UsageEntry[]>;
   /** The family's category overrides (custom rows as their id) and custom categories (ADR 0026). Rejects on failure. */
   listCategories?(familyId: string): Promise<{ overrides: Record<string, CategoryKey>; custom: CustomCategory[] }>;
+  /** Browsers of the children's devices with their last heartbeat. Rejects on failure. */
+  listDevices(childIds: string[]): Promise<DigestDevice[]>;
+  /** Blocked attempts of the children's devices in [start, end). Rejects on failure. */
+  listBlocks(childIds: string[], start: string, end: string): Promise<DigestBlock[]>;
 }
 
 export type BuildDigestInput = {
@@ -46,13 +53,13 @@ export type BuildDigestInput = {
   source: DigestSource;
 };
 
-export type DigestMessage = { subject: string; text: string };
+export type DigestMessage = { subject: string; text: string; html?: string };
 
 const PAGE = 1000;
 const MAX_PAGES = 30;
 const TOP_DOMAINS = 3;
 
-export async function readAllUsage(source: DigestSource, childId: string, start: string, end: string): Promise<UsageEntry[]> {
+export async function readAllUsage(source: Pick<DigestSource, "readUsage">, childId: string, start: string, end: string): Promise<UsageEntry[]> {
   const all: UsageEntry[] = [];
   // One page past the cap: any row there means the child has more data than we read, which is an error.
   for (let page = 0; page <= MAX_PAGES; page++) {
@@ -121,7 +128,20 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
   const formatter = timeFormatter(input.timezone, weekly);
   const clock = (iso: string) => formatter.format(new Date(iso)).replace(",", "");
 
+  // Without the categories every card would be wrong, so a failed read fails the digest and the next run retries.
+  const categories = source.listCategories ? await source.listCategories(input.familyId) : { overrides: {}, custom: [] };
+  const devices = children.length ? await source.listDevices(childIds).catch(() => null) : [];
+  const blocks = children.length ? await source.listBlocks(childIds, period.start, period.end).catch(() => null) : [];
+  const withDate = timeFormatter(input.timezone, true);
+  const when = (iso: string) => {
+    const t = Date.parse(iso);
+    const inPeriod = t >= Date.parse(period.start) && t < Date.parse(period.end);
+    return (inPeriod ? formatter : withDate).format(new Date(iso)).replace(",", "");
+  };
+  const cardText = { window: weekly ? "Last 7 days" : "Last 24 hours", duration: formatDuration, when, custom: categories.custom };
+
   const sections: string[] = [];
+  const cards: string[] = [];
   for (const child of children) {
     const lines = [child.name];
     const own = incidents.filter((i) => i.childId === child.id);
@@ -141,12 +161,26 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
         lines.push(`  ${i.browser} on ${i.os}: from ${clock(i.startedAt)} to ${to}`);
       }
     }
+    const notes = lines.slice(1);
+    let card: ActivityCard | null = null;
     try {
-      lines.push(...usageLines(await readAllUsage(source, child.id, period.start, period.end), child));
+      const entries = await readAllUsage(source, child.id, period.start, period.end);
+      if (!devices || !blocks) throw new Error("card data unavailable");
+      const usage = usageLines(entries, child);
+      card = summarizeActivity(
+        entries,
+        categories.overrides,
+        devices.filter((d) => d.childId === child.id),
+        blocks.filter((b) => b.childId === child.id),
+      );
+      lines.push(...usage, ...cardLines(card, cardText));
+      notes.push(usage[usage.length - 1] as string);
     } catch {
+      card = null;
       lines.push("Usage unavailable");
     }
     sections.push(lines.join("\n"));
+    cards.push(renderCardHtml(card, { ...cardText, name: child.name, notes }));
   }
 
   const lastDay = new Date(Date.parse(`${period.periodStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
@@ -158,5 +192,5 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
     "An offline laptop is normal if it was switched off.",
     `Dashboard: ${input.appUrl}/dashboard`,
   ].join("\n\n");
-  return { subject, text };
+  return { subject, text, html: renderDigestHtml(subject, cards, input.appUrl) };
 }

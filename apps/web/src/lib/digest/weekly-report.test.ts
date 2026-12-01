@@ -63,7 +63,14 @@ function fake(opts: Opts) {
     return Object.fromEntries(childIds.map((id) => [id, opts.prev?.[id] ?? 0]));
   });
   const listSiteAccessIncidents = vi.fn(async () => []);
-  const source: DigestSource = { listChildren, listIncidents, listSiteAccessIncidents, readUsage };
+  const source: DigestSource = {
+    listChildren,
+    listIncidents,
+    listSiteAccessIncidents,
+    readUsage,
+    listDevices: async () => [],
+    listBlocks: async () => [],
+  };
   return { source, listChildren, readUsage, totals };
 }
 

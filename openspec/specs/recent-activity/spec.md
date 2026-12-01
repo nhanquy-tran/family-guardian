@@ -1,18 +1,18 @@
 # recent-activity Specification
 
 ## Purpose
-Parents see, right after signing in, when each child was last online and what they did in the last 12 hours.
+Parents see, right after signing in, when each child was last online and what they did in the last 24 hours.
 
 ## Requirements
 
 ### Requirement: Recent activity summary
-`summarizeRecent` SHALL return per child the newest device heartbeat and its browser, whether one is within `ONLINE_THRESHOLD_MS`, the newest minute with usage, active seconds and top 5 sites (with category, family overrides applied) from timeline rows in the 12 hours before now, seconds per category, and blocked attempts per site in that window, most first.
+`summarizeRecent` SHALL return per child the newest device heartbeat and its browser, whether one is within `ONLINE_THRESHOLD_MS`, the newest minute with usage, active seconds and top 5 sites (with category, family overrides applied) from timeline rows in the 24 hours before now, seconds per category, and blocked attempts per site in that window, most first.
 
 #### Scenario: Window across midnight
 File: `apps/web/src/lib/recent-activity.test.ts`
-- **GIVEN** timezone `Asia/Ho_Chi_Minh`, now `2026-11-29T02:00:00Z` (09:00 local), timeline rows on `2026-11-28` at minute 1260, 21:00 local (`roblox.com` 60 s), at minute 1320 (`vnexpress.net` 120 s), and on `2026-11-29` at minute 480 (`vnexpress.net` 60 s, `tiktok.com` 30 s), plus a row on `2026-11-28` at minute 1259 (`roblox.com` 60 s)
+- **GIVEN** timezone `Asia/Ho_Chi_Minh`, now `2026-11-29T02:00:00Z` (09:00 local), timeline rows on `2026-11-28` at minute 540, 09:00 local (`roblox.com` 60 s), at minute 1320 (`vnexpress.net` 120 s), and on `2026-11-29` at minute 480 (`vnexpress.net` 60 s, `tiktok.com` 30 s), plus a row on `2026-11-28` at minute 539 (`roblox.com` 60 s)
 - **WHEN** `summarizeRecent` runs
-- **THEN** active seconds are 270, the row at 20:59 local is excluded, and the top sites are `vnexpress.net` 180 s `news`, `roblox.com` 60 s `games`, `tiktok.com` 30 s `social`
+- **THEN** active seconds are 270, the row at 08:59 local is excluded, and the top sites are `vnexpress.net` 180 s `news`, `roblox.com` 60 s `games`, `tiktok.com` 30 s `social`
 - **AND** the last browsing time is `2026-11-29T01:00:00Z`
 
 #### Scenario: Last connection and active now
@@ -24,33 +24,33 @@ File: `apps/web/src/lib/recent-activity.test.ts`
 
 #### Scenario: Overrides and blocked attempts
 File: `apps/web/src/lib/recent-activity.test.ts`
-- **GIVEN** the override `vnexpress.net education` and block events `tiktok.com` twice and `roblox.com` once in the window, and `tiktok.com` once 13 hours before now
+- **GIVEN** the override `vnexpress.net education` and block events `tiktok.com` twice and `roblox.com` once in the window, and `tiktok.com` once 25 hours before now
 - **WHEN** `summarizeRecent` runs
 - **THEN** `vnexpress.net` is `education` in the top sites and the category seconds
 - **AND** blocked attempts are `tiktok.com` 2 then `roblox.com` 1
 
 ### Requirement: Recent activity loading
-`loadRecentActivity(client, tz, now)` SHALL read children, devices, global then family `domain_categories`, `usage_timeline` for the local days of now and now minus 12 hours, and `block_events` of the child's devices since now minus 12 hours, all with the session client and `.range()` pages, and return `{ status: "error" }` if any read fails.
+`loadRecentActivity(client, tz, now)` SHALL read children, devices, global then family `domain_categories`, `usage_timeline` for the local days of now minus 24 hours, now minus 12 hours and now, and `block_events` of the child's devices since now minus 24 hours, all with the session client and `.range()` pages, and return `{ status: "error" }` if any read fails.
 
 #### Scenario: Reads both days and fails closed
 File: `apps/web/src/lib/recent-activity.test.ts`
 - **GIVEN** a fake client with one child and one device, now `2026-11-29T02:00:00Z`, timezone `Asia/Ho_Chi_Minh`
 - **WHEN** `loadRecentActivity` runs
-- **THEN** it calls `usage_timeline` for days `2026-11-29` and `2026-11-28`, reads `block_events` with `at` greater than `2026-11-28T14:00:00.000Z` for that device, and pages with `range`
+- **THEN** it calls `usage_timeline` for days `2026-11-29` and `2026-11-28`, reads `block_events` with `at` greater than `2026-11-28T02:00:00.000Z` for that device, and pages with `range`
 - **AND** an error on any read gives `{ status: "error" }`
 
-### Requirement: Overview shows the last 12 hours
-The overview SHALL show, above the focus score, a "Last 12 hours" card per child: last connection as relative time, absolute `LocalTime` and browser; an "Active now" pill or "Not active"; active time; top sites with category and minutes; time per category; blocked attempts; an empty state; and links to usage and rules. A load failure shows a readable error.
+### Requirement: Overview shows the last 24 hours
+The overview SHALL show, above the focus score, a "Last 24 hours" card per child: last connection as relative time, absolute `LocalTime` and browser; an "Active now" pill or "Not active"; active time; top sites with category and minutes; time per category; blocked attempts; an empty state; and links to usage and rules. A load failure shows a readable error.
 
 #### Scenario: Card content
 File: `apps/web/src/components/recent-activity-view.test.ts`
 - **WHEN** the view renders Max with last connection Firefox 2 minutes ago, active now, 270 s active, top site `vnexpress.net` 180 s `news`, and blocked `tiktok.com` 2
-- **THEN** the markup contains `Max`, `Last 12 hours`, `Firefox`, `2 min ago`, `Active now`, `vnexpress.net`, `News`, `tiktok.com` with `2`, and links to the child's usage and rules pages
+- **THEN** the markup contains `Max`, `Last 24 hours`, `Firefox`, `2 min ago`, `Active now`, `vnexpress.net`, `News`, `tiktok.com` with `2`, and links to the child's usage and rules pages
 
 #### Scenario: Empty and never connected
 File: `apps/web/src/components/recent-activity-view.test.ts`
 - **WHEN** the view renders a child with no usage, no blocks and no devices
-- **THEN** the markup says `No browsing in the last 12 hours` and `Never connected`, and has no `Active now`
+- **THEN** the markup says `No browsing in the last 24 hours` and `Never connected`, and has no `Active now`
 
 #### Scenario: Load failure
 File: `apps/web/src/components/recent-activity-view.test.ts`

@@ -52,7 +52,7 @@ function fakeStore(opts: StoreOpts = {}) {
 function fakeMailer(mode: "ok" | "rejectAll" | "rejectFirst" = "ok") {
   let n = 0;
   const messages: { to: string; subject: string; text: string }[] = [];
-  const send = vi.fn(async (m: { to: string; subject: string; text: string }) => {
+  const send = vi.fn(async (m: { to: string; subject: string; text: string; html?: string }) => {
     n += 1;
     messages.push(m);
     if (mode === "rejectAll" || (mode === "rejectFirst" && n === 1)) return { ok: false };
@@ -128,6 +128,8 @@ describe("handleDigestSend", () => {
         throw new Error("db down");
       },
       readUsage: async () => [],
+      listDevices: async () => [],
+      listBlocks: async () => [],
     };
     f.build.mockImplementation((fam, period) =>
       buildDigest({ familyId: fam.id, timezone: fam.timezone, period, appUrl: "https://app.example.test", source }),
@@ -149,6 +151,14 @@ describe("handleDigestSend", () => {
     expect(f.store.claimDigest).toHaveBeenCalledWith("fam-1", "daily", PERIOD_START);
     expect(first).toEqual({ status: 200, body: counts(1, 0, 0) });
     expect(second).toEqual({ status: 200, body: counts(0, 1, 0) });
+  });
+
+  it("Sends the HTML part with the text", async () => {
+    const f = fakes();
+    f.build.mockImplementation(async (fam) => ({ ...message(fam.id), html: "<p>card</p>" }));
+    await run(f);
+    expect(f.mail.send).toHaveBeenCalledTimes(2);
+    for (const call of f.mail.send.mock.calls) expect(call[0]).toMatchObject({ html: "<p>card</p>" });
   });
 
   it("Missed send is sent at the next run", async () => {

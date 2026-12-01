@@ -31,7 +31,7 @@ WXT_API_BASE_URL=https://family-guardian.co npm run zip -w extension
   - A daily focus score: homework time versus distractions
   - A daily or weekly e-mail digest for parents
 
-  Privacy first: only the website domain (e.g. youtube.com) and time are sent to the parent's dashboard. Never full addresses, page content, searches, messages, keystrokes or screenshots.
+  Privacy first: only the website domain (e.g. youtube.com; for a few multi-service sites such as Google, the service name, e.g. docs.google.com) and time are sent to the parent's dashboard. Never full addresses, page content, searches, messages, keystrokes or screenshots.
 
   Requires a parent account at https://family-guardian.co.
 

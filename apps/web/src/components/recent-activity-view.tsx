@@ -23,10 +23,10 @@ function ChildCard({ child, now, custom }: { child: ChildRecent; now: Date; cust
   const topSeconds = child.topSites[0]?.seconds ?? 0;
   const blockedTotal = child.blocked.reduce((s, b) => s + b.count, 0);
   return (
-    <article className={`${card} space-y-6`} aria-label={`Last 12 hours for ${child.name}`}>
+    <article className={`${card} space-y-6`} aria-label={`Last 24 hours for ${child.name}`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <span className={eyebrow}>Last 12 hours</span>
+          <span className={eyebrow}>Last 24 hours</span>
           <h2 className="text-[28px] font-normal leading-none tracking-[-0.03em] text-ink">{child.name}</h2>
         </div>
         <span className={child.activeNow ? pillLive : pillGrey}>{child.activeNow ? "Active now" : "Not active"}</span>
@@ -54,7 +54,7 @@ function ChildCard({ child, now, custom }: { child: ChildRecent; now: Date; cust
       </div>
 
       {child.activeSeconds === 0 ? (
-        <p className="text-sm text-ink-2">No browsing in the last 12 hours</p>
+        <p className="text-sm text-ink-2">No browsing in the last 24 hours</p>
       ) : (
         <div className="grid gap-8 sm:grid-cols-2">
           <section className="min-w-0">

@@ -335,6 +335,35 @@ describe("invalid, stale, future and malformed entries are skipped", () => {
     expect(upserted(f)).toEqual([row("2026-11-17T10:03:00.000Z", "youtube.com", 10)]);
   });
 
+  it("Service hostnames accepted, other hostnames skipped", async () => {
+    const f = fakeStore();
+    const m = "2026-11-17T10:03:00Z";
+    const domains = [
+      "docs.google.com",
+      "outlook.live.com",
+      "google.com",
+      "bbc.co.uk",
+      "192.168.1.10",
+      "foo.example.com",
+      "www.google.com",
+      "a.docs.google.com",
+      "www.youtube.com",
+    ];
+    const res = await call(f, { body: body({ entries: domains.map((d) => entry(m, d, 10)) }) });
+    expect(res.status).toBe(200);
+    expect(upserted(f).map((r) => r.domain)).toEqual(["docs.google.com", "outlook.live.com", "google.com", "bbc.co.uk", "192.168.1.10"]);
+    expect(res.log).toHaveBeenCalledWith({ accepted: 5, skipped: 4 });
+  });
+
+  it("Blocked attempts with rule hostnames are stored", async () => {
+    const f = fakeStore();
+    const at = "2026-11-17T10:04:00.000Z";
+    const blocked = ["docs.google.com", "google.com", "news.bbc.co.uk"].map((domain) => ({ at, domain }));
+    const res = await call(f, { body: body({ blocked }) });
+    expect(res.status).toBe(200);
+    expect(f.insertBlocked.mock.calls[0]![0].map((r) => r.domain)).toEqual(["docs.google.com", "google.com", "news.bbc.co.uk"]);
+  });
+
   it("All entries skipped", async () => {
     const f = fakeStore();
     const res = await call(f, { body: body({ entries: [entry("2026-11-17T10:11:00Z", "youtube.com", 10)] }) });

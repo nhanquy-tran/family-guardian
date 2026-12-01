@@ -111,7 +111,7 @@
     "title": "Câu hỏi thường gặp",
     "privacyLink": "Xem trang quyền riêng tư",
     "q1": "Family Guardian thu thập những gì?",
-    "a1": "Chỉ tên miền của mỗi trang web (ví dụ example.com) và số giây đã dùng, cùng trình duyệt, Windows và phiên bản tiện ích. Không bao giờ thu thập địa chỉ đầy đủ (URL), tiêu đề, nội dung trang, tìm kiếm, phím gõ hay ảnh chụp màn hình.",
+    "a1": "Chỉ tên miền của mỗi trang web (ví dụ example.com; với vài trang lớn có nhiều dịch vụ như Google thì kèm tên dịch vụ, ví dụ docs.google.com) và số giây đã dùng, cùng trình duyệt, Windows và phiên bản tiện ích. Không bao giờ thu thập địa chỉ đầy đủ (URL), tiêu đề, nội dung trang, tìm kiếm, phím gõ hay ảnh chụp màn hình.",
     "q2": "Hỗ trợ trình duyệt và hệ điều hành nào?",
     "a2": "Chrome, Edge và Brave trên laptop Windows.",
     "q3": "Con có tự tắt được không?",

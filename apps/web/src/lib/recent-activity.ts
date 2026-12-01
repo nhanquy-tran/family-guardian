@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "./family-categories";
 import { ONLINE_THRESHOLD_MS } from "./devices/status";
 
-export const WINDOW_MS = 12 * 60 * 60 * 1000;
+export const WINDOW_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60_000;
 const PAGE = 1000;
 
@@ -93,10 +93,12 @@ async function readPages(fetchPage: (from: number, to: number) => PromiseLike<Pa
   }
 }
 
-/** Loads everything the "Last 12 hours" cards need with the parent's session client; any failed read returns an error. */
+/** Loads everything the "Last 24 hours" cards need with the parent's session client; any failed read returns an error. */
 export async function loadRecentActivity(client: SupabaseClient, tz: string, now: Date): Promise<RecentResult> {
   const startIso = new Date(now.getTime() - WINDOW_MS).toISOString();
-  const days = [...new Set([localDay(now.toISOString(), tz), localDay(startIso, tz)])];
+  // A day with a DST change can put three local days in the window, so the middle is checked too.
+  const middle = new Date(now.getTime() - WINDOW_MS / 2).toISOString();
+  const days = [...new Set([localDay(startIso, tz), localDay(middle, tz), localDay(now.toISOString(), tz)])];
 
   const children = (await readPages((f, t) => client.from("children").select("id, name").order("name").range(f, t))) as
     | { id: string; name: string }[]

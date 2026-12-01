@@ -95,12 +95,12 @@ export function createWeeklyTotals(client: SupabaseClient): WeeklyTotals {
   };
 }
 
+const PAGE = 1000;
+
 type ChildRow = { id: string; name: string; homework_categories: Category[] | null; homework_domains: string[] | null };
 type DeviceRow = { id: string; child_id: string; browser: string; os: string };
 type AlertRow = { device_id: string; incident_last_seen_at: string; resolved_at: string | null };
 type UsageRow = { minute_utc: string; domain: string; seconds: number };
-
-const PAGE = 1000;
 
 export function createDigestSource(client: SupabaseClient): DigestSource {
   const deviceIdCache = new Map<string, string[]>();
@@ -213,6 +213,42 @@ export function createDigestSource(client: SupabaseClient): DigestSource {
       const { data: custom, error } = await client.from("family_categories").select("id, name").eq("family_id", familyId);
       if (error || !custom) fail("list family categories");
       return { overrides: mergeOverrideRows(rows), custom: (custom as CustomCategory[]).map(({ id, name }) => ({ id, name })) };
+    },
+
+    async listDevices(childIds) {
+      if (childIds.length === 0) return [];
+      const { data, error } = await client.from("devices").select("child_id, browser, last_seen_at").in("child_id", childIds);
+      if (error || !data) fail("list devices");
+      return (data as { child_id: string; browser: string; last_seen_at: string | null }[]).map((d) => ({
+        childId: d.child_id,
+        browser: browserLabel(d.browser),
+        lastSeenAt: d.last_seen_at,
+      }));
+    },
+
+    async listBlocks(childIds, start, end) {
+      if (childIds.length === 0) return [];
+      const { data: devices, error } = await client.from("devices").select("id, child_id").in("child_id", childIds);
+      if (error || !devices) fail("list devices");
+      const owner = new Map((devices as { id: string; child_id: string }[]).map((d) => [d.id, d.child_id]));
+      if (owner.size === 0) return [];
+      const blocks: { childId: string; domain: string }[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error: blockError } = await client
+          .from("block_events")
+          .select("device_id, domain, at")
+          .in("device_id", [...owner.keys()])
+          .gte("at", start)
+          .lt("at", end)
+          .order("at")
+          .range(from, from + PAGE - 1);
+        if (blockError || !data) fail("list blocks");
+        for (const b of data as { device_id: string; domain: string }[]) {
+          const childId = owner.get(b.device_id);
+          if (childId) blocks.push({ childId, domain: b.domain });
+        }
+        if (data.length < PAGE) return blocks;
+      }
     },
 
     async readUsage(childId, start, end, from, to) {

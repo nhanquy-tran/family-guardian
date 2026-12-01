@@ -19,12 +19,13 @@ const SEED_BY_CATEGORY: Readonly<Record<Category, readonly string[]>> = {
     "khanacademy.org", "classroom.google.com", "coursera.org", "edx.org", "duolingo.com", "wikipedia.org",
     "quizlet.com", "kahoot.it", "scratch.mit.edu", "code.org",
     "hocmai.vn", "olm.vn", "vietjack.com", "violet.vn", "moet.gov.vn", "azota.vn",
+    "translate.google.com", "scholar.google.com",
   ],
   entertainment: [
     "youtube.com", "netflix.com", "spotify.com", "twitch.tv", "disneyplus.com", "hulu.com",
     "primevideo.com", "soundcloud.com", "vimeo.com", "imdb.com", "imgur.com", "youtu.be",
     "fptplay.vn", "vieon.vn", "zingmp3.vn", "nhaccuatui.com", "tv360.vn",
-    "phimmoi.net", "kenh14.vn",
+    "phimmoi.net", "kenh14.vn", "photos.google.com", "music.apple.com",
   ],
   social: [
     "facebook.com", "tiktok.com", "instagram.com", "twitter.com", "x.com", "snapchat.com",
@@ -53,13 +54,13 @@ const SEED_BY_CATEGORY: Readonly<Record<Category, readonly string[]>> = {
     "zalo.me", "messenger.com", "whatsapp.com", "discord.com", "telegram.org", "web.telegram.org",
     "skype.com", "viber.com", "meet.google.com", "zoom.us", "teams.microsoft.com", "slack.com",
     "signal.org", "line.me", "mail.google.com", "outlook.com", "outlook.live.com", "mail.yahoo.com",
-    "proton.me", "chat.zalo.me",
+    "proton.me", "chat.zalo.me", "gmail.com", "chat.google.com", "outlook.office.com",
   ],
   productivity: [
     "docs.google.com", "drive.google.com", "sheets.google.com", "slides.google.com", "calendar.google.com", "notion.so",
     "office.com", "onedrive.live.com", "dropbox.com", "trello.com", "canva.com", "github.com",
     "figma.com", "evernote.com", "grammarly.com", "overleaf.com", "miro.com", "asana.com",
-    "microsoft365.com", "icloud.com",
+    "microsoft365.com", "icloud.com", "maps.google.com",
   ],
   other: [],
 };

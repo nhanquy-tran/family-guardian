@@ -19,11 +19,19 @@ function fakeClient(tables: Record<string, Row[]>, failTable?: string) {
       builder.in = (col: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[col])), builder);
       builder.gte = (col: string, v: unknown) => (filters.push((r) => time(r[col]) >= time(v)), builder);
       builder.lt = (col: string, v: unknown) => (filters.push((r) => time(r[col]) < time(v)), builder);
+      builder.is = (col: string, v: unknown) => (filters.push((r) => r[col] === v), builder);
+      let window: [number, number] | null = null;
+      builder.range = (from: number, to: number) => ((window = [from, to]), builder);
       builder.then = (resolve: (v: unknown) => void) =>
         resolve(
           table === failTable
             ? { data: null, error: { message: "boom" } }
-            : { data: (tables[table] ?? []).filter((r) => filters.every((f) => f(r))), error: null },
+            : {
+                data: (tables[table] ?? [])
+                  .filter((r) => filters.every((f) => f(r)))
+                  .slice(window ? window[0] : 0, window ? window[1] + 1 : undefined),
+                error: null,
+              },
         );
       return builder;
     },
@@ -100,6 +108,48 @@ describe("createDigestSource categories", () => {
     expect(result).toEqual({ overrides: { "youtube.com": VIDEOS }, custom: [{ id: VIDEOS, name: "School videos" }] });
     for (const table of ["domain_categories", "family_categories"]) {
       await expect(createDigestSource(client(table)).listCategories?.("fam-a"), table).rejects.toBeDefined();
+    }
+  });
+});
+
+describe("createDigestSource activity card", () => {
+  it("Store reads devices and blocks in the period", async () => {
+    const seen = [
+      { id: "d1", child_id: "c-mia", browser: "firefox", os: "Windows", last_seen_at: "2026-11-17T16:34:00.000Z" },
+      { id: "d3", child_id: "c-leo", browser: "edge", os: "Windows", last_seen_at: null },
+      { id: "d9", child_id: "c-other", browser: "chrome", os: "Windows", last_seen_at: "2026-11-17T10:00:00.000Z" },
+    ];
+    const blocks = [
+      { device_id: "d1", domain: "tiktok.com", at: "2026-11-16T23:00:00.000Z" }, // before
+      { device_id: "d1", domain: "tiktok.com", at: "2026-11-17T12:00:00.000Z" }, // inside
+      { device_id: "d3", domain: "roblox.com", at: "2026-11-17T13:00:00.000Z" }, // inside
+      { device_id: "d9", domain: "other.example", at: "2026-11-17T13:00:00.000Z" }, // other family
+    ];
+    const cats = [
+      { domain: "chatgpt.com", category: "other", family_id: null },
+      { domain: "ChatGPT.com", category: "productivity", family_id: "fam-a" },
+      { domain: "youtube.com", category: "education", family_id: "fam-b" },
+    ];
+    const source = createDigestSource(fakeClient({ devices: seen, block_events: blocks, domain_categories: cats }));
+
+    const found = await source.listDevices(["c-mia", "c-leo"]);
+    expect(found).toHaveLength(2);
+    expect(found.find((d) => d.childId === "c-mia")).toMatchObject({ lastSeenAt: "2026-11-17T16:34:00.000Z" });
+    expect(found.find((d) => d.childId === "c-mia")!.browser).toMatch(/firefox/i);
+
+    expect(await source.listBlocks(["c-mia", "c-leo"], START, END)).toEqual([
+      { childId: "c-mia", domain: "tiktok.com" },
+      { childId: "c-leo", domain: "roblox.com" },
+    ]);
+    expect(await source.listBlocks([], START, END)).toEqual([]);
+
+
+    for (const table of ["devices", "block_events"]) {
+      const broken = createDigestSource(fakeClient({ devices: seen, block_events: blocks, domain_categories: cats }, table));
+      await expect(
+        table === "devices" ? broken.listDevices(["c-mia"]) : broken.listBlocks(["c-mia"], START, END),
+        table,
+      ).rejects.toBeDefined();
     }
   });
 });

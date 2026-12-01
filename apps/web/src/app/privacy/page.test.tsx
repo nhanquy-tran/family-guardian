@@ -22,6 +22,14 @@ describe("PrivacyPage", () => {
     }
   });
 
+  it("Service hostnames named", () => {
+    const collected = section("collects");
+    for (const item of ["docs.google.com", "google.com", "microsoft.com", "live.com", "office.com", "apple.com", "yahoo.com"]) {
+      expect(collected, item).toContain(item);
+    }
+    expect(text).toContain("Last updated: 1 December 2026");
+  });
+
   it("Never-collected items listed", () => {
     const never = section("never collected").toLowerCase();
     expect(never).not.toBe("");

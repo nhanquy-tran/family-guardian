@@ -105,6 +105,39 @@ describe("limits", () => {
     expect(Object.keys(set)).toEqual(categoryDomains({ categories: ["games"], overrides, limit: 5000 }).domains);
   });
 
+  it("Google hostnames split by category", () => {
+    const today = "2026-11-18T02:00:00.000Z";
+    const usage = addUsage(
+      undefined,
+      [e("docs.google.com", 40, today), e("classroom.google.com", 30, today), e("google.com", 20, today)],
+      ms("2026-11-18T03:00:00Z"),
+      "UTC",
+      {},
+    );
+    expect(usage.seconds).toEqual({ productivity: 40, education: 30, other: 20 });
+    expect(usage.domains["docs.google.com"]).toBe("productivity");
+  });
+
+  it("Other limit on google.com keeps Classroom open", () => {
+    const set = limitBlockDomains(["other"], {}, { "google.com": "other" }, []);
+    const rules = buildLimitRules(set, 1);
+    const google = rules.find((r) => r.condition.requestDomains?.[0] === "google.com");
+    expect(google?.condition.excludedRequestDomains).toEqual(
+      expect.arrayContaining(["classroom.google.com", "docs.google.com", "mail.google.com"]),
+    );
+    const excluded = google?.condition.excludedRequestDomains ?? [];
+    expect(excluded).toEqual([...excluded].sort());
+
+    const both = buildLimitRules({ "google.com": "other", "docs.google.com": "other" }, 1);
+    const rule = both.find((r) => r.condition.requestDomains?.[0] === "google.com");
+    expect(rule?.condition.excludedRequestDomains).not.toContain("docs.google.com");
+    expect(rule?.condition.excludedRequestDomains).toContain("mail.google.com");
+
+    const games = buildLimitRules(limitBlockDomains(["games"], {}, {}, []), 1);
+    const mc = games.find((r) => r.condition.requestDomains?.[0] === "minecraft.net");
+    expect(mc?.condition).not.toHaveProperty("excludedRequestDomains");
+  });
+
   it("Invalid seen domains do not use up room", () => {
     const many = Array.from({ length: 4999 }, (_, i) => `m${i}.com`);
     const set = limitBlockDomains(["games"], {}, { bad_host: "games" }, many);

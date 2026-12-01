@@ -132,6 +132,8 @@ describe("acceptance: digest and banner", () => {
         { childId: "c2", browser: "Chrome", os: "Windows", startedAt: "2026-11-12T20:00:00.000Z", resolvedAt: null },
       ],
       readUsage: async () => [],
+      listDevices: async () => [],
+      listBlocks: async () => [],
     };
     const { text } = await buildDigest({
       familyId: "fam",
