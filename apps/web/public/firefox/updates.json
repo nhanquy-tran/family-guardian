@@ -6,6 +6,11 @@
           "version": "0.3.0",
           "update_link": "https://family-guardian.co/firefox/family-guardian-0.3.0.xpi",
           "update_hash": "sha256:afb90b2f6b2e4e1cdc3f5a8eae35d746c3e2f113a6c4e4e8dac98c5cd835fec0"
+        },
+        {
+          "version": "0.4.0",
+          "update_link": "https://family-guardian.co/firefox/family-guardian-0.4.0.xpi",
+          "update_hash": "sha256:824897abcf1fec0f4714991e19c57b08d9547d05c8b24dde8eb52c76d309942c"
         }
       ]
     }

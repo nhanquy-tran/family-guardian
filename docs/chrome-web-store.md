@@ -62,6 +62,7 @@ WXT_API_BASE_URL=https://family-guardian.co npm run zip -w extension
 |---|---|
 | 0.2.0 | Tracking, pairing, heartbeat (minimal permissions) |
 | 0.3.0 | Site and category blocking, daily limits per category, minutes-left badge, allowed hours, API origin `https://family-guardian.co` |
+| 0.4.0 | Parent-created categories (limits and blocks), service hostnames for a short list of multi-service sites (docs.google.com), same permissions as 0.3.0 |
 
 ## Plan
 
