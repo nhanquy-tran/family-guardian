@@ -370,7 +370,7 @@ describe("buildDigest", () => {
       expect(at(h, a!)).toBeLessThan(at(h, b!));
     }
     expect(h).not.toContain("zz-sixth.example");
-    expect(h).toMatch(/chatgpt\.com[\s\S]*?Productivity/);
+    expect(h.slice(at(h, "chatgpt.com"), at(h, "roblox.com"))).toContain("Productivity");
     // Bars: the top site fills its bar, the others are a share of it.
     expect(h).toContain("width:100%");
     expect(h).toContain("width:80%");
