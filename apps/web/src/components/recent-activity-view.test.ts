@@ -45,3 +45,19 @@ describe("RecentActivityView", () => {
     expect(render({ result: { status: "error" }, now: NOW })).toContain("Recent activity could not be loaded");
   });
 });
+
+describe("RecentActivityView with custom categories", () => {
+  const READING = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  it("Top-site pill and By category show the custom name", () => {
+    const child: ChildRecent = {
+      ...MAX,
+      topSites: [{ domain: "vnexpress.net", seconds: 180, category: READING }],
+      byCategory: { ...zero(), social: 90, [READING]: 180 },
+    };
+    const t = text(render({ result: { status: "ok", children: [child], custom: [{ id: READING, name: "Reading" }] }, now: NOW }));
+    const byCategory = t.slice(t.indexOf("By category"));
+    expect(t).toContain("Reading");
+    expect(byCategory.indexOf("Reading")).toBeLessThan(byCategory.indexOf("Social"));
+    expect(t).not.toContain(READING);
+  });
+});

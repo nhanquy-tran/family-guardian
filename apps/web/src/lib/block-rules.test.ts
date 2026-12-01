@@ -134,3 +134,32 @@ describe("block rule management", () => {
     expect(JSON.stringify(results)).not.toContain(DB_ERROR.message);
   });
 });
+
+describe("blocked custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const clientWith = (custom: { data: unknown; error: unknown }) =>
+    ({
+      from: (table: string) => {
+        const result =
+          table === "block_rules" ? { data: [{ id: "r1", kind: "domain", value: "abc.com" }], error: null } : custom;
+        const chain: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => ok(result) };
+        for (const m of ["select", "eq"]) chain[m] = () => chain;
+        return chain;
+      },
+    }) as unknown as Parameters<typeof listBlockRules>[0];
+
+  it("List includes blocked custom categories as category rules", async () => {
+    const result = await listBlockRules(clientWith({ data: [{ category_id: VIDEOS }], error: null }), CHILD);
+    expect(result).toEqual({
+      ok: true,
+      rules: [
+        { id: `custom:${VIDEOS}`, kind: "category", value: VIDEOS },
+        { id: "r1", kind: "domain", value: "abc.com" },
+      ],
+    });
+  });
+
+  it("A failed read of custom blocks fails the list", async () => {
+    expect(await listBlockRules(clientWith({ data: null, error: DB_ERROR }), CHILD)).toEqual({ ok: false, error: "failed" });
+  });
+});

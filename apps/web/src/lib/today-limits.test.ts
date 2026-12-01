@@ -139,3 +139,44 @@ describe("loadTodayLimits", () => {
     expect(await loadTodayLimits(client, "Europe/Zurich", NOW)).toEqual({ status: "error" });
   });
 });
+
+describe("today's limits on custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+
+  it("A custom limit counts the sites in the custom category, after the built-in rows", () => {
+    const rows = summarizeLimits(
+      [
+        { category: VIDEOS, minutesPerDay: 30 },
+        { category: "entertainment", minutesPerDay: 60 },
+      ],
+      [
+        { domain: "youtube.com", seconds: 1200 },
+        { domain: "netflix.com", seconds: 300 },
+      ],
+      { "youtube.com": VIDEOS },
+    );
+    expect(rows).toEqual([
+      { category: "entertainment", minutesPerDay: 60, usedSeconds: 300, reached: false },
+      { category: VIDEOS, minutesPerDay: 30, usedSeconds: 1200, reached: false },
+    ]);
+  });
+
+  it("Load reads custom limits and names with paged reads, and fails closed", async () => {
+    const { client, calls } = fakeClient(undefined, {
+      child_category_limits: [],
+      child_custom_category_limits: [{ child_id: "c2", category_id: VIDEOS, minutes_per_day: 30 }],
+      family_categories: [{ id: VIDEOS, name: "School videos" }],
+      domain_categories: [{ domain: "roblox.com", category: "other", family_id: "f1", custom_category_id: VIDEOS }],
+    });
+    const result = await loadTodayLimits(client, "Europe/Zurich", NOW);
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.custom).toEqual([{ id: VIDEOS, name: "School videos" }]);
+    expect(result.children[1]?.rows).toEqual([{ category: VIDEOS, minutesPerDay: 30, usedSeconds: 1500, reached: false }]);
+    for (const table of ["child_custom_category_limits", "family_categories"]) {
+      expect(calls.find((c) => c.target === table)?.ops.some(([m]) => m === "range"), table).toBe(true);
+    }
+    for (const target of ["child_custom_category_limits", "family_categories"]) {
+      expect(await loadTodayLimits(fakeClient(target).client, "Europe/Zurich", NOW), target).toEqual({ status: "error" });
+    }
+  });
+});

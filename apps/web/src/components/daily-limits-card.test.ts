@@ -58,3 +58,18 @@ describe("DailyLimitsCard", () => {
     expect(html).toContain("This child was not found. Reload the page and try again.");
   });
 });
+
+describe("DailyLimitsCard with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  it("A row per custom category after the built-in ones", () => {
+    const html = render({
+      limits: [{ category: VIDEOS, minutesPerDay: 30 }],
+      customCategories: [{ id: VIDEOS, name: "School videos" }],
+    });
+    const numbers = inputs(html).filter((i) => i.includes('type="number"'));
+    expect(numbers).toHaveLength(CATEGORIES.length + 1);
+    expect(numbers.at(-1)).toContain(`name="limit_${VIDEOS}"`);
+    expect(numbers.at(-1)).toContain('value="30"');
+    expect(html).toContain("School videos");
+  });
+});

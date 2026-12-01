@@ -56,3 +56,14 @@ describe("TodayLimitsView", () => {
     expect(render({ status: "ok", children: [] })).toBe("");
   });
 });
+
+describe("TodayLimitsView with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  it("A reached custom limit is named", () => {
+    const child: ChildLimits = { ...leo, rows: [games, { category: VIDEOS, minutesPerDay: 30, usedSeconds: 1800, reached: true }] };
+    const t = text(render({ status: "ok", children: [child], custom: [{ id: VIDEOS, name: "School videos" }] }));
+    expect(t).toContain("School videos limit reached");
+    expect(t).toContain("30 of 30 min");
+    expect(t).not.toContain(VIDEOS);
+  });
+});

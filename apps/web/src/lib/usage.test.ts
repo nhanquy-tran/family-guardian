@@ -17,16 +17,16 @@ const FOUND: Result = { data: { id: "child-1" }, error: null };
  * is answered by `page(call)`. An rpc() chain without .range() never resolves, so reads must use
  * explicit ranges.
  */
-function fakeClient(child: Result, page: (call: RpcCall) => Result, categories: Result = OK) {
+function fakeClient(child: Result, page: (call: RpcCall) => Result, categories: Result = OK, custom: Result = OK) {
   const rpcCalls: RpcCall[] = [];
   const from = vi.fn((table?: string) => {
-    const own = table === "domain_categories" ? categories : child;
+    const own = table === "domain_categories" ? categories : table === "family_categories" ? custom : child;
     const chain: Record<string, unknown> = {
       then: (resolve: (value: Result) => unknown) => resolve(own),
       maybeSingle: () => Promise.resolve(own),
       single: () => Promise.resolve(own),
     };
-    for (const m of ["select", "eq", "is", "not", "or", "order"]) chain[m] = () => chain;
+    for (const m of ["select", "eq", "is", "not", "or", "order", "limit"]) chain[m] = () => chain;
     return chain;
   });
   const rpc = vi.fn((name: string, args: unknown) => {
@@ -136,5 +136,53 @@ describe("Presentation", () => {
     expect(segments.map((s) => s.category)).toEqual(["education", "entertainment"]);
     expect(segments[0]!.widthPercent).toBeCloseTo(16.7, 1);
     expect(segments[1]!.widthPercent).toBeCloseTo(33.3, 1);
+  });
+});
+
+describe("Usage with custom categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const custom = [{ id: VIDEOS, name: "School videos" }];
+
+  it("Load returns the family's custom overrides and names", async () => {
+    const f = fakeClient(
+      FOUND,
+      () => ({ data: [{ day: "2026-03-14", domain: "youtube.com", seconds: 600 }], error: null }),
+      { data: [{ domain: "youtube.com", category: "other", family_id: "fam-1", custom_category_id: VIDEOS }], error: null },
+      { data: custom, error: null },
+    );
+    const result = await loadUsage(f.client, INPUT);
+    expect(result).toMatchObject({ status: "ok", overrides: { "youtube.com": VIDEOS }, custom });
+  });
+
+  it("A failed read of the family's categories shows the usage error", async () => {
+    const f = fakeClient(FOUND, () => ({ data: rows(3), error: null }), OK, { data: null, error: { message: "boom" } });
+    expect(await loadUsage(f.client, INPUT)).toEqual({ status: "error" });
+  });
+
+  it("Bar segments put custom categories after the built-in ones", () => {
+    const segments = barSegments({ games: 300, [VIDEOS]: 600 }, 1200);
+    expect(segments.map((s) => s.category)).toEqual(["games", VIDEOS]);
+  });
+
+  it("Today and week views name the custom category", () => {
+    for (const view of ["today", "week"] as const) {
+      const html = renderToStaticMarkup(
+        createElement(UsageView, {
+          result: {
+            status: "ok",
+            days: [{ day: "2026-03-14", domain: "youtube.com", seconds: 600 }],
+            timeline: [{ minuteOfDay: 600, domains: ["youtube.com"], seconds: [60] }],
+            overrides: { "youtube.com": VIDEOS },
+            custom,
+          },
+          view,
+          tz: "UTC",
+          today: "2026-03-14",
+        }),
+      );
+      expect(html, view).toContain("School videos");
+      expect(html, view).not.toContain("Entertainment");
+      expect(html, view).not.toContain(VIDEOS);
+    }
   });
 });

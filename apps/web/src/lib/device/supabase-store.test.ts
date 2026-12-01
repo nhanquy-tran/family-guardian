@@ -97,11 +97,46 @@ describe("createRulesStore", () => {
     const bad = createRulesStore({ from: () => ({ select: () => ({ eq: failing }) }) } as unknown as Client);
     await expect(bad.listLimits("child-1")).rejects.toBeDefined();
   });
+
+  it("Store reads custom categories, limits and blocks", async () => {
+    const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+    const results: Record<string, unknown[]> = {
+      family_categories: [{ id: VIDEOS, name: "School videos" }],
+      child_custom_category_limits: [{ category_id: VIDEOS, minutes_per_day: 30 }],
+      child_custom_category_blocks: [{ category_id: VIDEOS }],
+    };
+    const calls: unknown[][] = [];
+    const from = vi.fn((table: string) => {
+      const builder: Record<string, unknown> = {};
+      for (const name of ["select", "eq", "order"]) {
+        builder[name] = (...args: unknown[]) => {
+          calls.push([table, name, ...args]);
+          return builder;
+        };
+      }
+      builder["limit"] = async () => ({ data: results[table], error: null });
+      return builder;
+    });
+    const store = createRulesStore({ from } as unknown as Client);
+    expect(await store.listCustomCategories?.("fam-1")).toEqual([{ id: VIDEOS, name: "School videos" }]);
+    expect(await store.listCustomLimits?.("child-1")).toEqual([{ id: VIDEOS, minutesPerDay: 30 }]);
+    expect(await store.listCustomBlocks?.("child-1")).toEqual([VIDEOS]);
+    expect(calls).toContainEqual(["family_categories", "eq", "family_id", "fam-1"]);
+    expect(calls).toContainEqual(["child_custom_category_limits", "eq", "child_id", "child-1"]);
+    expect(calls).toContainEqual(["child_custom_category_blocks", "eq", "child_id", "child-1"]);
+
+    const failing = createRulesStore({
+      from: () => ({ select: () => ({ eq: () => ({ order: () => ({ order: () => ({ limit: async () => ({ data: null, error: { message: "boom" } }) }) }), limit: async () => ({ data: null, error: { message: "boom" } }) }) }) }),
+    } as unknown as Client);
+    await expect(failing.listCustomCategories?.("fam-1")).rejects.toBeDefined();
+    await expect(failing.listCustomLimits?.("child-1")).rejects.toBeDefined();
+    await expect(failing.listCustomBlocks?.("child-1")).rejects.toBeDefined();
+  });
 });
 
 describe("otherUsage store method", () => {
   type Seen = { table: string; calls: unknown[][] };
-  type Override = { family_id: string | null; domain: string; category: string };
+  type Override = { family_id: string | null; domain: string; category: string; custom_category_id?: string | null };
   const OVERRIDES: Override[] = [
     { family_id: "fam-1", domain: "roblox.com", category: "education" },
     { family_id: "fam-2", domain: "youtube.com", category: "games" },
@@ -197,6 +232,23 @@ describe("otherUsage store method", () => {
       day: "2026-11-17",
       seconds: { education: 120 },
     });
+  });
+
+  it("Store counts sites in a custom category under its id only", async () => {
+    const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+    const f = client({
+      overrides: [
+        { family_id: null, domain: "youtube.com", category: "entertainment" },
+        { family_id: "fam-1", domain: "youtube.com", category: "other", custom_category_id: VIDEOS } as Override,
+      ],
+    });
+    expect(await createRulesStore(f.client).otherUsage("dev-1")).toEqual({
+      day: "2026-11-17",
+      seconds: { games: 300 },
+      custom: { [VIDEOS]: 60 },
+    });
+    const selected = JSON.stringify(f.seen.filter((s) => s.table === "domain_categories").map((s) => s.calls));
+    expect(selected).toContain("custom_category_id");
   });
 
   it("Store keeps the day when nothing was used", async () => {

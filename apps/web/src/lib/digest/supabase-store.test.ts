@@ -55,3 +55,51 @@ describe("createDigestSource site access", () => {
     await expect(broken.listSiteAccessIncidents(["c-mia"], START, END)).rejects.toBeDefined();
   });
 });
+
+describe("createDigestSource categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const tables: Record<string, Row[]> = {
+    domain_categories: [
+      { domain: "youtube.com", category: "entertainment", family_id: null, custom_category_id: null },
+      { domain: "youtube.com", category: "other", family_id: "fam-a", custom_category_id: VIDEOS },
+      { domain: "roblox.com", category: "education", family_id: "fam-b", custom_category_id: null },
+    ],
+    family_categories: [
+      { id: VIDEOS, name: "School videos", family_id: "fam-a" },
+      { id: "other-family", name: "Not mine", family_id: "fam-b" },
+    ],
+  };
+  // Honours the family filter the service-role store must send, and paging.
+  const client = (failTable?: string) =>
+    ({
+      from(table: string) {
+        const filters: Filter[] = [];
+        let range: [number, number] | null = null;
+        const builder: Record<string, unknown> = {};
+        builder.select = () => builder;
+        builder.order = () => builder;
+        builder.eq = (col: string, v: unknown) => (filters.push((r) => r[col] === v), builder);
+        builder.or = (expr: string) => {
+          const family = /family_id\.eq\.([^,]+)/.exec(expr)?.[1];
+          filters.push((r) => r.family_id === null || r.family_id === family);
+          return builder;
+        };
+        builder.range = (a: number, b: number) => ((range = [a, b]), builder);
+        builder.then = (resolve: (v: unknown) => void) => {
+          if (table === failTable) return resolve({ data: null, error: { message: "boom" } });
+          const rows = (tables[table] ?? []).filter((r) => filters.every((f) => f(r)));
+          resolve({ data: range ? rows.slice(range[0], range[1] + 1) : rows, error: null });
+        };
+        return builder;
+      },
+    }) as unknown as SupabaseClient;
+
+  it("Store reads only the family's overrides and categories", async () => {
+    const source = createDigestSource(client());
+    const result = await source.listCategories?.("fam-a");
+    expect(result).toEqual({ overrides: { "youtube.com": VIDEOS }, custom: [{ id: VIDEOS, name: "School videos" }] });
+    for (const table of ["domain_categories", "family_categories"]) {
+      await expect(createDigestSource(client(table)).listCategories?.("fam-a"), table).rejects.toBeDefined();
+    }
+  });
+});

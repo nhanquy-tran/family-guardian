@@ -251,3 +251,40 @@ describe("buildWeeklyReport", () => {
     for (const call of f.totals.mock.calls) expect(call[0]).toEqual(["a1"]);
   });
 });
+
+describe("weekly report with the family's categories", () => {
+  const VIDEOS = "0b6e3c4e-1f0a-4c55-9d1a-2f3b4c5d6e7f";
+  const usage = { "c-mia": [...minutes("2026-11-10", "youtube.com", 50), ...minutes("2026-11-10", "roblox.com", 20, 60)] };
+
+  it("Top categories name a custom category", async () => {
+    const f = fake({ families: { "fam-a": [child("c-mia", "Mia")] }, usage });
+    const listCategories = vi.fn(async () => ({ overrides: { "youtube.com": VIDEOS }, custom: [{ id: VIDEOS, name: "School <videos>" }] }));
+    const report = await buildWeeklyReport({
+      familyId: "fam-a",
+      timezone: "UTC",
+      period: WEEK,
+      appUrl: APP_URL,
+      source: { ...f.source, listCategories },
+      totals: f.totals,
+    });
+    expect(listCategories).toHaveBeenCalledWith("fam-a");
+    expect(report.text).toContain("School <videos>: 50 min");
+    expect(report.text).toContain("games: 20 min");
+    expect(report.text).not.toContain("entertainment");
+    expect(report.html).toContain("School &lt;videos&gt;");
+    expect(report.text).not.toContain(VIDEOS);
+  });
+
+  it("A failed category read falls back to the built-in categories", async () => {
+    const f = fake({ families: { "fam-a": [child("c-mia", "Mia")] }, usage });
+    const report = await buildWeeklyReport({
+      familyId: "fam-a",
+      timezone: "UTC",
+      period: WEEK,
+      appUrl: APP_URL,
+      source: { ...f.source, listCategories: async () => Promise.reject(new Error("db down")) },
+      totals: f.totals,
+    });
+    expect(report.text).toContain("entertainment: 50 min");
+  });
+});
