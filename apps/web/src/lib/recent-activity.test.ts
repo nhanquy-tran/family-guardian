@@ -11,10 +11,10 @@ const base: RecentInput = {
   overrides: {},
   devices: [],
   timeline: [
-    { day: "2026-11-28", minuteOfDay: 1260, domains: ["roblox.com"], seconds: [60] },
+    { day: "2026-11-28", minuteOfDay: 540, domains: ["roblox.com"], seconds: [60] },
     { day: "2026-11-28", minuteOfDay: 1320, domains: ["vnexpress.net"], seconds: [120] },
     { day: "2026-11-29", minuteOfDay: 480, domains: ["tiktok.com", "vnexpress.net"], seconds: [30, 60] },
-    { day: "2026-11-28", minuteOfDay: 1259, domains: ["roblox.com"], seconds: [60] },
+    { day: "2026-11-28", minuteOfDay: 539, domains: ["roblox.com"], seconds: [60] },
   ],
   blocks: [],
 };
@@ -51,7 +51,7 @@ describe("summarizeRecent", () => {
         { domain: "tiktok.com", at: "2026-11-29T01:00:00Z" },
         { domain: "roblox.com", at: "2026-11-29T00:00:00Z" },
         { domain: "tiktok.com", at: "2026-11-28T15:00:00Z" },
-        { domain: "tiktok.com", at: "2026-11-28T13:00:00Z" },
+        { domain: "tiktok.com", at: "2026-11-28T01:00:00Z" },
       ],
     });
     expect(s.topSites[0]).toEqual({ domain: "vnexpress.net", seconds: 180, category: "education" });
@@ -133,7 +133,7 @@ describe("loadRecentActivity", () => {
     const days = calls.filter((c) => c.target === "rpc:usage_timeline").map((c) => (c.ops.find(([m]) => m === "args")?.[1][0] as { day: string }).day);
     expect(days.sort()).toEqual(["2026-11-28", "2026-11-29"]);
     const blocks = calls.find((c) => c.target === "block_events");
-    expect(blocks?.ops).toContainEqual(["gt", ["at", "2026-11-28T14:00:00.000Z"]]);
+    expect(blocks?.ops).toContainEqual(["gt", ["at", "2026-11-28T02:00:00.000Z"]]);
     expect(blocks?.ops).toContainEqual(["in", ["device_id", ["dev-1"]]]);
     for (const c of calls) expect(c.ops.some(([m]) => m === "range"), c.target).toBe(true);
     if (result.status === "ok") expect(result.children[0]?.lastConnection?.browser).toBe("firefox");

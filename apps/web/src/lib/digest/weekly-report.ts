@@ -13,7 +13,7 @@ export type BuildWeeklyReportInput = {
   period: ReportPeriod;
   /** Base URL without a trailing slash. */
   appUrl: string;
-  source: DigestSource;
+  source: Pick<DigestSource, "listChildren" | "readUsage">;
   totals: WeeklyTotals;
 };
 

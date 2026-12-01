@@ -27,7 +27,7 @@ describe("RecentActivityView", () => {
   it("Card content", () => {
     const html = render({ result: { status: "ok", children: [MAX] }, now: NOW });
     const t = text(html);
-    for (const s of ["Max", "Last 12 hours", "Firefox", "2 min ago", "Active now", "vnexpress.net", "News", "tiktok.com"]) expect(t).toContain(s);
+    for (const s of ["Max", "Last 24 hours", "Firefox", "2 min ago", "Active now", "vnexpress.net", "News", "tiktok.com"]) expect(t).toContain(s);
     expect(t).toMatch(/tiktok\.com[^0-9]*2/);
     expect(html).toContain('href="/dashboard/usage/child-1"');
     expect(html).toContain('href="/dashboard/children/child-1/rules"');
@@ -36,7 +36,7 @@ describe("RecentActivityView", () => {
   it("Empty and never connected", () => {
     const empty: ChildRecent = { ...MAX, lastConnection: null, activeNow: false, lastBrowsing: null, activeSeconds: 0, topSites: [], byCategory: zero(), blocked: [] };
     const t = text(render({ result: { status: "ok", children: [empty] }, now: NOW }));
-    expect(t).toContain("No browsing in the last 12 hours");
+    expect(t).toContain("No browsing in the last 24 hours");
     expect(t).toContain("Never connected");
     expect(t).not.toContain("Active now");
   });
