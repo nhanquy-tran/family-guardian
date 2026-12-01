@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { describeBlock, describeBlockDetail } from "./blocked";
+import { describeBlock, describeBlockDetail, describeBlockFromStorage } from "./blocked";
 import { createController } from "./controller";
 import { addUsage, evaluateLimitBlocks, minutesLeft, readLimits, withOtherUsage } from "./limits";
 import { syncRules } from "./rules";
@@ -162,5 +162,15 @@ describe("block page for a custom category", () => {
     expect(describeBlock(search)).toBe("Daily limit for this category reached");
     expect(describeBlockDetail(search)).toContain("daily limit");
     expect(describeBlock("?d=x.com&c=music", { music: "Music" })).toBe("This site is blocked");
+  });
+
+  it("Reads the names from storage and falls back when storage fails", async () => {
+    const search = `?d=youtube.com&c=${VIDEOS}`;
+    const stored = async () => ({ rulesCustomNames: { [VIDEOS]: "School videos" } });
+    expect(await describeBlockFromStorage(search, stored)).toBe("Daily limit for School videos reached");
+    expect(await describeBlockFromStorage(search, async () => ({}))).toBe("Daily limit for this category reached");
+    expect(await describeBlockFromStorage(search, () => Promise.reject(new Error("no storage")))).toBe(
+      "Daily limit for this category reached",
+    );
   });
 });

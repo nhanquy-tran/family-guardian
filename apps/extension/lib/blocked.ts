@@ -45,6 +45,19 @@ export function describeBlock(search: string, customNames: Readonly<Record<strin
   return "This site is blocked";
 }
 
+/** The heading with custom names read from storage; the names-free heading when storage fails. */
+export async function describeBlockFromStorage(
+  search: string,
+  get: (key: string) => Promise<Record<string, unknown>>,
+): Promise<string> {
+  try {
+    const names = (await get("rulesCustomNames"))["rulesCustomNames"];
+    return describeBlock(search, typeof names === "object" && names !== null ? (names as Record<string, unknown>) : {});
+  } catch {
+    return describeBlock(search);
+  }
+}
+
 export function describeBlockDetail(search: string): string {
   if (pausedUntil(search) !== null) return "Your parent set the hours when browsing is allowed.";
   const category = new URLSearchParams(search).get("c");
