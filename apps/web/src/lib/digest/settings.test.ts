@@ -9,14 +9,27 @@ type Row = Record<string, unknown>;
  * (RLS stands in for the caller's family filter), and select() returns the changed rows.
  * `fail` makes the update return an error, `noRows` makes it change nothing.
  */
-function fakeClient(rows: Row[], opts: { fail?: boolean; noRows?: boolean } = {}) {
+function fakeClient(
+  rows: Row[],
+  opts: { fail?: boolean; noRows?: boolean; parent?: { family_id: string } | null; parentFail?: boolean } = {},
+) {
   const updates: Row[] = [];
+  const updateFilters: [string, unknown][][] = [];
+  const parent = opts.parent === undefined ? { family_id: "fam-1" } : opts.parent;
   const from = vi.fn((table: string) => {
+    if (table === "parents") {
+      return {
+        select: () => ({
+          maybeSingle: async () => (opts.parentFail ? { data: null, error: { message: "db error" } } : { data: parent, error: null }),
+        }),
+      };
+    }
     expect(table).toBe("families");
     return {
       update(values: Row) {
         updates.push(values);
         const filters: [string, unknown][] = [];
+        updateFilters.push(filters);
         const builder = {
           eq(col: string, value: unknown) {
             filters.push([col, value]);
@@ -36,7 +49,7 @@ function fakeClient(rows: Row[], opts: { fail?: boolean; noRows?: boolean } = {}
       },
     };
   });
-  return { client: { from } as unknown as SupabaseClient, rows, updates, from };
+  return { client: { from } as unknown as SupabaseClient, rows, updates, updateFilters, from };
 }
 
 const defaults = (): Row => ({ id: "fam-1", timezone: "UTC", timezone_known: false, digest_frequency: "daily", digest_hour: 8 });
@@ -77,6 +90,27 @@ describe("saveDigestSettings", () => {
     expect(await saveDigestSettings(erroring.client, valid)).toEqual({ ok: false, error: "failed" });
     const noRows = fakeClient([defaults()], { noRows: true });
     expect(await saveDigestSettings(noRows.client, valid)).toEqual({ ok: false, error: "failed" });
+  });
+});
+
+describe("family settings updates", () => {
+  const digest = { frequency: "weekly", hour: 6, timezone: "Europe/Zurich" };
+
+  it("Update is filtered by the caller's family", async () => {
+    const f = fakeClient([defaults(), { ...defaults(), id: "fam-2" }]);
+    expect(await saveDigestSettings(f.client, digest)).toEqual({ ok: true });
+    expect(await saveWeeklyReportSetting(f.client, true)).toEqual({ ok: true });
+    expect(f.updateFilters).toEqual([[["id", "fam-1"]], [["id", "fam-1"]]]);
+    expect(f.rows[1]).toMatchObject({ digest_frequency: "daily" });
+  });
+
+  it("No family means no update", async () => {
+    for (const opts of [{ parent: null }, { parentFail: true }]) {
+      const f = fakeClient([defaults()], opts);
+      expect(await saveDigestSettings(f.client, digest), JSON.stringify(opts)).toEqual({ ok: false, error: "failed" });
+      expect(await saveWeeklyReportSetting(f.client, true), JSON.stringify(opts)).toEqual({ ok: false, error: "failed" });
+      expect(f.updates, JSON.stringify(opts)).toEqual([]);
+    }
   });
 });
 

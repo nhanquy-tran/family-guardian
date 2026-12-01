@@ -15,22 +15,24 @@ import { captureTimezoneAction, saveDigestSettingsAction, saveWeeklyReportAction
 
 const PATH = "/dashboard/settings";
 const matched = { data: [{ id: "fam-1" }], error: null };
+const parent = { data: { family_id: "fam-1" }, error: null };
 const digest = (overrides: Record<string, string> = {}) =>
   form({ frequency: "weekly", hour: "7", timezone: "Europe/Zurich", ...overrides });
 
 beforeEach(() => {
   state.revalidatePath.mockReset();
-  state.fake = fakeSupabase(byTable({ families: matched }));
+  state.fake = fakeSupabase(byTable({ parents: parent, families: matched }));
 });
 
 describe("saveDigestSettingsAction", () => {
-  it("updates the caller's family row, scoped by RLS", async () => {
+  it("updates the caller's family row, filtered by its id", async () => {
     expect(await redirectOf(() => saveDigestSettingsAction(digest()))).toBe(`${PATH}?saved=1`);
     expect(state.fake.writes()).toEqual([
       {
         table: "families",
         ops: [
           ["update", [{ digest_frequency: "weekly", digest_hour: 7, timezone: "Europe/Zurich", timezone_known: true }]],
+          ["eq", ["id", "fam-1"]],
           ["select", ["id"]],
         ],
       },
@@ -56,7 +58,7 @@ describe("saveDigestSettingsAction", () => {
   });
 
   it("surfaces a database error", async () => {
-    state.fake = fakeSupabase(byTable({ families: { data: null, error: DB_ERROR } }));
+    state.fake = fakeSupabase(byTable({ parents: parent, families: { data: null, error: DB_ERROR } }));
     expect(await redirectOf(() => saveDigestSettingsAction(digest()))).toBe(`${PATH}?error=failed`);
   });
 
@@ -71,13 +73,13 @@ describe("saveWeeklyReportAction", () => {
     expect(await redirectOf(() => saveWeeklyReportAction(form({ weekly_report: "on" })))).toBe(`${PATH}?saved=1`);
     expect(await redirectOf(() => saveWeeklyReportAction(form({})))).toBe(`${PATH}?saved=1`);
     expect(state.fake.writes().map((c) => c.ops)).toEqual([
-      [["update", [{ weekly_report_enabled: true }]], ["select", ["id"]]],
-      [["update", [{ weekly_report_enabled: false }]], ["select", ["id"]]],
+      [["update", [{ weekly_report_enabled: true }]], ["eq", ["id", "fam-1"]], ["select", ["id"]]],
+      [["update", [{ weekly_report_enabled: false }]], ["eq", ["id", "fam-1"]], ["select", ["id"]]],
     ]);
   });
 
   it("surfaces a database error", async () => {
-    state.fake = fakeSupabase(byTable({ families: { data: null, error: DB_ERROR } }));
+    state.fake = fakeSupabase(byTable({ parents: parent, families: { data: null, error: DB_ERROR } }));
     expect(await redirectOf(() => saveWeeklyReportAction(form({ weekly_report: "on" })))).toBe(`${PATH}?error=failed`);
   });
 
