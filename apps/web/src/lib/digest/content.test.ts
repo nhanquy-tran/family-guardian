@@ -1,6 +1,6 @@
 import { computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
 import { describe, expect, it, vi } from "vitest";
-import { buildDigest, type DigestChild, type DigestIncident, type DigestSource } from "./content";
+import { buildDigest, type DigestBlock, type DigestChild, type DigestDevice, type DigestIncident, type DigestSource } from "./content";
 import type { DuePeriod } from "./schedule";
 
 const APP_URL = "https://app.example.test";
@@ -50,6 +50,11 @@ type SourceOpts = {
   siteAccessIncidents?: DigestIncident[];
   usage?: Record<string, UsageEntry[] | ((from: number, to: number) => UsageEntry[])>;
   failUsageFor?: Record<string, number>; // childId -> page index (0-based) whose read rejects
+  devices?: DigestDevice[];
+  blocks?: (DigestBlock & { at: string })[];
+  overrides?: Record<string, Category>;
+  failDevices?: boolean;
+  failOverrides?: boolean;
 };
 
 /** Source over in-memory data that honours the period and the requested page, like the database would. */
@@ -69,8 +74,19 @@ function fakeSource(opts: SourceOpts) {
   const listSiteAccessIncidents = vi.fn(async (childIds: string[], start: string, end: string) =>
     (opts.siteAccessIncidents ?? []).filter((i) => childIds.includes(i.childId) && inPeriod(i.startedAt, start, end)),
   );
-  const source: DigestSource = { listChildren, listIncidents, listSiteAccessIncidents, readUsage };
-  return { source, listChildren, listIncidents, listSiteAccessIncidents, readUsage };
+  const listOverrides = vi.fn(async (_familyId: string) => {
+    if (opts.failOverrides) throw new Error("overrides read failed");
+    return opts.overrides ?? {};
+  });
+  const listDevices = vi.fn(async (childIds: string[]) => {
+    if (opts.failDevices) throw new Error("devices read failed");
+    return (opts.devices ?? []).filter((d) => childIds.includes(d.childId));
+  });
+  const listBlocks = vi.fn(async (childIds: string[], start: string, end: string) =>
+    (opts.blocks ?? []).filter((b) => childIds.includes(b.childId) && inPeriod(b.at, start, end)).map(({ childId, domain }) => ({ childId, domain })),
+  );
+  const source: DigestSource = { listChildren, listIncidents, listSiteAccessIncidents, readUsage, listOverrides, listDevices, listBlocks };
+  return { source, listChildren, listIncidents, listSiteAccessIncidents, readUsage, listOverrides, listDevices, listBlocks };
 }
 
 const build = (s: ReturnType<typeof fakeSource>, over: { period?: DuePeriod; timezone?: string; familyId?: string } = {}) =>
@@ -307,5 +323,85 @@ describe("buildDigest", () => {
     const { text } = await build(s);
     expect(text.match(/https?:\/\/\S+/g)).toEqual([`${APP_URL}/dashboard`]);
     expect(text).not.toMatch(/<[a-z][^>]*>/i);
+  });
+
+  it("Activity card in the e-mail", async () => {
+    const mia = child("c-mia", "Mia <b>&</b>");
+    // 10 + 8 + 4 + 2 + 1 + 1 = 26 min over 6 domains; the card shows the top 5
+    const usage = [
+      ...minutes("2026-11-17", "khanacademy.org", 10, 0),
+      ...minutes("2026-11-17", "youtube.com", 8, 10),
+      ...minutes("2026-11-17", "chatgpt.com", 4, 18),
+      ...minutes("2026-11-17", "roblox.com", 2, 22),
+      ...minutes("2026-11-17", "vnexpress.net", 1, 24),
+      ...minutes("2026-11-17", "zz-sixth.example", 1, 25),
+    ];
+    const s = fakeSource({
+      families: { "fam-a": [mia] },
+      usage: { "c-mia": usage },
+      overrides: { "chatgpt.com": "productivity" },
+      devices: [
+        { childId: "c-mia", browser: "Chrome", lastSeenAt: "2026-11-17T09:00:00.000Z" },
+        { childId: "c-mia", browser: "Firefox", lastSeenAt: "2026-11-17T16:34:00.000Z" },
+        { childId: "c-mia", browser: "Edge", lastSeenAt: null },
+      ],
+      blocks: [
+        { childId: "c-mia", domain: "tiktok.com", at: "2026-11-17T12:00:00.000Z" },
+        { childId: "c-mia", domain: "tiktok.com", at: "2026-11-17T13:00:00.000Z" },
+        { childId: "c-mia", domain: "roblox.com", at: "2026-11-17T14:00:00.000Z" },
+        { childId: "c-mia", domain: "before.example", at: "2026-11-16T23:00:00.000Z" },
+      ],
+    });
+    const { text, html } = await build(s);
+    expect(html).toBeDefined();
+    const h = html ?? "";
+
+    expect(h).toContain("Mia &lt;b&gt;&amp;&lt;/b&gt;");
+    expect(h).not.toContain("<b>&</b>");
+    expect(h).toContain("Last 24 hours");
+    expect(h).toContain("26 min");
+    expect(h).toContain("Firefox");
+    expect(h).toContain("16:34");
+    expect(h).toContain("tiktok.com × 2");
+    expect(h).toContain("roblox.com × 1");
+    expect(h).not.toContain("before.example");
+    // Top 5 sites in order with their category; the sixth is left out.
+    for (const [a, b] of [["khanacademy.org", "youtube.com"], ["youtube.com", "chatgpt.com"], ["chatgpt.com", "roblox.com"], ["roblox.com", "vnexpress.net"]]) {
+      expect(at(h, a!)).toBeLessThan(at(h, b!));
+    }
+    expect(h).not.toContain("zz-sixth.example");
+    expect(h.slice(at(h, "chatgpt.com"), at(h, "roblox.com"))).toContain("Productivity");
+    // Bars: the top site fills its bar, the others are a share of it.
+    expect(h).toContain("width:100%");
+    expect(h).toContain("width:80%");
+    // By category, most first.
+    for (const label of ["Education", "Entertainment", "Productivity", "Games"]) expect(h).toContain(label);
+    expect(h).toContain(`${APP_URL}/dashboard`);
+
+    expect(text).toContain("Last connected: Firefox, 16:34");
+    expect(text).toContain("Blocked attempts: tiktok.com × 2, roblox.com × 1");
+    expect(text).toMatch(/By category: Education 10 min, Entertainment 8 min, Productivity 4 min/);
+    expect(s.listOverrides).toHaveBeenCalledWith("fam-a");
+    expect(s.listDevices).toHaveBeenCalledWith(["c-mia"]);
+    expect(s.listBlocks).toHaveBeenCalledWith(["c-mia"], DAY.start, DAY.end);
+  });
+
+  it("Weekly card covers the week", async () => {
+    const s = fakeSource({ families: { "fam-a": [child("c-mia", "Mia")] }, usage: { "c-mia": minutes("2026-11-10", "khanacademy.org", 3) } });
+    const { html } = await build(s, { period: WEEK });
+    expect(html).toContain("Last 7 days");
+    expect(html).toContain("Never connected");
+    expect(html).toContain("No blocked attempts");
+  });
+
+  it("Card reads fail", async () => {
+    const families = { "fam-a": [child("c-mia", "Mia")] };
+    const usage = { "c-mia": minutes("2026-11-17", "khanacademy.org", 3) };
+    const devicesDown = await build(fakeSource({ families, usage, failDevices: true }));
+    expect(devicesDown.text).toContain("Usage unavailable");
+    expect(devicesDown.html).toContain("Usage unavailable");
+    expect(devicesDown.html).not.toContain("khanacademy.org");
+    // Without the categories the card would be wrong, so the digest is not built and the next run retries.
+    await expect(build(fakeSource({ families, usage, failOverrides: true }))).rejects.toThrow();
   });
 });

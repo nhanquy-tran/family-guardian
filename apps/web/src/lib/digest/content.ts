@@ -1,5 +1,8 @@
 import { computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
+import { cardLines, renderCardHtml, renderDigestHtml, summarizeActivity, type ActivityCard, type DigestBlock, type DigestDevice } from "./activity-card";
 import type { DuePeriod } from "./schedule";
+
+export type { DigestBlock, DigestDevice } from "./activity-card";
 
 export type DigestChild = {
   id: string;
@@ -26,6 +29,12 @@ export interface DigestSource {
   listSiteAccessIncidents(childIds: string[], start: string, end: string): Promise<DigestIncident[]>;
   /** Usage rows of one child in [start, end), rows `from` to `to` inclusive (a page). Rejects on failure. */
   readUsage(childId: string, start: string, end: string, from: number, to: number): Promise<UsageEntry[]>;
+  /** Category overrides of the family: global rows, then the family's own. Rejects on failure. */
+  listOverrides(familyId: string): Promise<Record<string, Category>>;
+  /** Browsers of the children's devices with their last heartbeat. Rejects on failure. */
+  listDevices(childIds: string[]): Promise<DigestDevice[]>;
+  /** Blocked attempts of the children's devices in [start, end). Rejects on failure. */
+  listBlocks(childIds: string[], start: string, end: string): Promise<DigestBlock[]>;
 }
 
 export type BuildDigestInput = {
@@ -37,13 +46,13 @@ export type BuildDigestInput = {
   source: DigestSource;
 };
 
-export type DigestMessage = { subject: string; text: string };
+export type DigestMessage = { subject: string; text: string; html?: string };
 
 const PAGE = 1000;
 const MAX_PAGES = 30;
 const TOP_DOMAINS = 3;
 
-export async function readAllUsage(source: DigestSource, childId: string, start: string, end: string): Promise<UsageEntry[]> {
+export async function readAllUsage(source: Pick<DigestSource, "readUsage">, childId: string, start: string, end: string): Promise<UsageEntry[]> {
   const all: UsageEntry[] = [];
   // One page past the cap: any row there means the child has more data than we read, which is an error.
   for (let page = 0; page <= MAX_PAGES; page++) {
@@ -112,7 +121,19 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
   const formatter = timeFormatter(input.timezone, weekly);
   const clock = (iso: string) => formatter.format(new Date(iso)).replace(",", "");
 
+  const overrides = await source.listOverrides(input.familyId);
+  const devices = children.length ? await source.listDevices(childIds).catch(() => null) : [];
+  const blocks = children.length ? await source.listBlocks(childIds, period.start, period.end).catch(() => null) : [];
+  const withDate = timeFormatter(input.timezone, true);
+  const when = (iso: string) => {
+    const t = Date.parse(iso);
+    const inPeriod = t >= Date.parse(period.start) && t < Date.parse(period.end);
+    return (inPeriod ? formatter : withDate).format(new Date(iso)).replace(",", "");
+  };
+  const cardText = { window: weekly ? "Last 7 days" : "Last 24 hours", duration: formatDuration, when };
+
   const sections: string[] = [];
+  const cards: string[] = [];
   for (const child of children) {
     const lines = [child.name];
     const own = incidents.filter((i) => i.childId === child.id);
@@ -132,12 +153,26 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
         lines.push(`  ${i.browser} on ${i.os}: from ${clock(i.startedAt)} to ${to}`);
       }
     }
+    const notes = lines.slice(1);
+    let card: ActivityCard | null = null;
     try {
-      lines.push(...usageLines(await readAllUsage(source, child.id, period.start, period.end), child));
+      const entries = await readAllUsage(source, child.id, period.start, period.end);
+      if (!devices || !blocks) throw new Error("card data unavailable");
+      const usage = usageLines(entries, child);
+      card = summarizeActivity(
+        entries,
+        overrides,
+        devices.filter((d) => d.childId === child.id),
+        blocks.filter((b) => b.childId === child.id),
+      );
+      lines.push(...usage, ...cardLines(card, cardText));
+      notes.push(usage[usage.length - 1] as string);
     } catch {
+      card = null;
       lines.push("Usage unavailable");
     }
     sections.push(lines.join("\n"));
+    cards.push(renderCardHtml(card, { ...cardText, name: child.name, notes }));
   }
 
   const lastDay = new Date(Date.parse(`${period.periodStart}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
@@ -149,5 +184,5 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
     "An offline laptop is normal if it was switched off.",
     `Dashboard: ${input.appUrl}/dashboard`,
   ].join("\n\n");
-  return { subject, text };
+  return { subject, text, html: renderDigestHtml(subject, cards, input.appUrl) };
 }

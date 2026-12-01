@@ -14,7 +14,7 @@ export interface DigestStore {
 }
 
 export interface DigestMailer {
-  send(message: { to: string; subject: string; text: string }): Promise<{ ok: boolean }>;
+  send(message: { to: string; subject: string; text: string; html?: string }): Promise<{ ok: boolean }>;
 }
 
 export type DigestCounts = { sent: number; skipped: number; failed: number };
@@ -51,7 +51,7 @@ async function sendForFamily(input: DigestInput, family: DigestFamilyRow): Promi
     const message = await input.build(family, period);
     let delivered = false;
     for (const to of recipients) {
-      const result = await input.mailer.send({ to, subject: message.subject, text: message.text }).catch(() => ({ ok: false }));
+      const result = await input.mailer.send({ to, subject: message.subject, text: message.text, ...(message.html ? { html: message.html } : {}) }).catch(() => ({ ok: false }));
       if (result.ok) delivered = true;
     }
     if (delivered) return "sent";
