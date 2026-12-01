@@ -26,6 +26,14 @@ describe("buildRules", () => {
   });
 });
 
+describe("Blocks on a service domain and on a service hostname", () => {
+  it("Rules for google.com and docs.google.com", () => {
+    const built = buildRules(["google.com", "docs.google.com"]);
+    expect(built).toEqual([rule(1, "google.com"), rule(2, "docs.google.com")]);
+    for (const r of built) expect(r.condition).not.toHaveProperty("excludedRequestDomains");
+  });
+});
+
 describe("applyRules", () => {
   it("Replace existing rules", async () => {
     const { dnr, updates } = createDnr([1, 2, 3]);

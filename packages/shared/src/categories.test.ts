@@ -139,6 +139,32 @@ describe("Public API from the shared package", () => {
   });
 });
 
+describe("Built-in categories for service hostnames", () => {
+  it("Google service hostnames", () => {
+    const expected: Record<string, string> = {
+      "mail.google.com": "communication",
+      "docs.google.com": "productivity",
+      "drive.google.com": "productivity",
+      "classroom.google.com": "education",
+      "meet.google.com": "communication",
+      "chat.google.com": "communication",
+      "photos.google.com": "entertainment",
+      "maps.google.com": "productivity",
+      "translate.google.com": "education",
+      "scholar.google.com": "education",
+      "outlook.office.com": "communication",
+      "music.apple.com": "entertainment",
+    };
+    for (const [host, category] of Object.entries(expected)) expect(categorize(host), host).toBe(category);
+  });
+
+  it("Fallback and family overrides on the registrable domain", () => {
+    expect(categorize("unknown.google.com")).toBe("other");
+    expect(categorize("photos.google.com", { "google.com": "games" })).toBe("games");
+    expect(categorize("photos.google.com", { "google.com": "games", "photos.google.com": "education" })).toBe("education");
+  });
+});
+
 describe("School hosts default to education", () => {
   it("School hosts are education", () => {
     for (const host of ["vinschool.edu.vn", "lms.vinschool.edu.vn", "mit.edu", "unsw.edu.au"]) {

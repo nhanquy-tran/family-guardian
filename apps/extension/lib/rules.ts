@@ -7,7 +7,7 @@ export interface Rule {
   id: number;
   priority: number;
   action: { type: "redirect"; redirect: { extensionPath: string } };
-  condition: { requestDomains?: string[]; regexFilter?: string; resourceTypes: ["main_frame"] };
+  condition: { requestDomains?: string[]; excludedRequestDomains?: string[]; regexFilter?: string; resourceTypes: ["main_frame"] };
 }
 
 export interface Dnr {

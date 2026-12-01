@@ -229,3 +229,11 @@ The pages `/<locale>/setup`, `/<locale>/faq` and `/<locale>/help` SHALL exist on
 - **GIVEN** `SetupGuide`, `Faq` and `Help` rendered for each locale
 - **WHEN** `apps/web/src/components/site/site-purity.test.ts` inspects the markup
 - **THEN** none contains `w-[`, `min-w-[` or `whitespace-nowrap`, every `<img` has `src="/icon.svg"`, and every `<a` has a `focus-visible:` class
+
+### Requirement: FAQ names the service hostnames
+The FAQ answer about what is collected SHALL say, in every locale, that for a few large sites with many services (such as Google) the service name is kept, with the example `docs.google.com`.
+
+#### Scenario: Example in every language
+File: `apps/web/src/components/site/faq.test.tsx`
+- **WHEN** `faq.a1` is read for `en`, `vi` and `zh`
+- **THEN** each contains `docs.google.com`

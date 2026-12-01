@@ -8,7 +8,7 @@ Open an ADR only when your change touches its subject. All accepted unless noted
 | [0002](0002-extension-not-native-agent.md) | Browser extension + policy file, no native agent | install, tamper resistance |
 | [0003](0003-stack.md) | Next.js, Supabase, Vercel, npm workspaces | dependencies, tooling |
 | [0004](0004-google-sign-in-only.md) | Parents sign in with Google only | auth |
-| [0005](0005-privacy-domain-and-time.md) | Collect only domain and time (amended: extension version; site-access yes/no, ADR 0024) | anything the extension collects or sends |
+| [0005](0005-privacy-domain-and-time.md) | Collect only domain and time (amended: extension version; site-access yes/no, ADR 0024; one-label hostnames such as `docs.google.com` for a short list of multi-service domains, #240) | anything the extension collects or sends |
 | [0006](0006-ai-factory.md) | Factory: Claude Code Action, OpenSpec, GitHub Actions | factory workflows |
 | [0007](0007-factory-auth-and-cost.md) | Factory uses a Console API key with a spend limit; no model gateway | factory cost, auth |
 | [0008](0008-public-repo.md) | Public repo; agents run only for the owner | workflow triggers, secrets |
