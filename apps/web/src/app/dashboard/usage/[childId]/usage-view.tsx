@@ -1,41 +1,51 @@
 import {
   buildTimeline,
-  categorize,
+  categoryKeyOf,
   CATEGORIES,
   summarizeDay,
   summarizeWeek,
-  type Category,
+  type CategoryKey,
+  type CustomCategory,
   type SiteSummary,
 } from "@fg/shared";
 import type { ReactElement } from "react";
+import { categoryLabel } from "../../../../lib/category-label";
 import {
   barSegments,
-  CATEGORY_COLORS,
+  categoryColor,
   formatDuration,
+  usedCategoryKeys,
   USAGE_ERROR_TEXT,
   type UsageResult,
   type UsageView as View,
 } from "../../../../lib/usage";
 import { alertError, card, cardTitle, pillGrey } from "../../../../components/ui";
 
-const label = (c: Category) => c.charAt(0).toUpperCase() + c.slice(1);
-const emptyCategories = () => Object.fromEntries(CATEGORIES.map((c) => [c, 0])) as Record<Category, number>;
+const emptyCategories = (): Record<CategoryKey, number> => Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
 
-function Legend({ byCategory }: { byCategory: Record<Category, number> }) {
+function Legend({ byCategory, custom }: { byCategory: Readonly<Record<CategoryKey, number>>; custom: readonly CustomCategory[] }) {
   return (
     <ul className="space-y-1">
-      {CATEGORIES.filter((c) => byCategory[c] > 0).map((c) => (
+      {usedCategoryKeys(byCategory).map((c) => (
         <li key={c} className="flex items-center gap-2 text-sm">
-          <span aria-hidden className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: CATEGORY_COLORS[c] }} />
-          <span>{label(c)}</span>
-          <span className="ml-auto">{formatDuration(byCategory[c])}</span>
+          <span aria-hidden className="inline-block h-3 w-3 rounded-sm" style={{ backgroundColor: categoryColor(c) }} />
+          <span>{categoryLabel(c, custom)}</span>
+          <span className="ml-auto">{formatDuration(byCategory[c] ?? 0)}</span>
         </li>
       ))}
     </ul>
   );
 }
 
-function Sites({ sites, overrides }: { sites: SiteSummary[]; overrides: Readonly<Record<string, Category>> }) {
+function Sites({
+  sites,
+  overrides,
+  custom,
+}: {
+  sites: SiteSummary[];
+  overrides: Readonly<Record<string, CategoryKey>>;
+  custom: readonly CustomCategory[];
+}) {
   return (
     <section className={card}>
       <h2 className={cardTitle}>Top sites</h2>
@@ -46,7 +56,7 @@ function Sites({ sites, overrides }: { sites: SiteSummary[]; overrides: Readonly
           {sites.map((s) => (
             <li key={s.domain} className="flex flex-wrap gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{s.domain}</span>
-              <span className={pillGrey}>{label(categorize(s.domain, overrides))}</span>
+              <span className={pillGrey}>{categoryLabel(categoryKeyOf(s.domain, overrides), custom)}</span>
               <span>{formatDuration(s.seconds)}</span>
               <span className="w-10 text-right">{s.share} %</span>
               <a href={`/dashboard/categories?domain=${encodeURIComponent(s.domain)}`} className="text-accent-ink underline">
@@ -75,13 +85,14 @@ export function UsageView({
   today: string;
 }): ReactElement {
   if (result.status !== "ok") return <p role="alert" className={alertError}>{USAGE_ERROR_TEXT}</p>;
+  const custom = result.custom ?? [];
 
   if (view === "week") {
     const week = summarizeWeek(result.days, tz, today, result.overrides);
     const max = Math.max(...week.days.map((d) => d.totalSeconds));
     const total = week.days.reduce((sum, d) => sum + d.totalSeconds, 0);
     const byCategory = emptyCategories();
-    for (const d of week.days) for (const c of CATEGORIES) byCategory[c] += d.byCategory[c];
+    for (const d of week.days) for (const [c, s] of Object.entries(d.byCategory)) byCategory[c] = (byCategory[c] ?? 0) + s;
     return (
       <div className="space-y-6">
         <p className="text-sm">Total this week: {formatDuration(total)}</p>
@@ -96,16 +107,16 @@ export function UsageView({
                 {barSegments(d.byCategory, max).map((s) => (
                   <div
                     key={s.category}
-                    title={label(s.category)}
-                    style={{ width: `${s.widthPercent}%`, backgroundColor: CATEGORY_COLORS[s.category] }}
+                    title={categoryLabel(s.category, custom)}
+                    style={{ width: `${s.widthPercent}%`, backgroundColor: categoryColor(s.category) }}
                   />
                 ))}
               </div>
             </li>
           ))}
         </ul>
-        <Legend byCategory={byCategory} />
-        <Sites sites={week.topSites} overrides={result.overrides} />
+        <Legend byCategory={byCategory} custom={custom} />
+        <Sites sites={week.topSites} overrides={result.overrides} custom={custom} />
       </div>
     );
   }
@@ -117,7 +128,7 @@ export function UsageView({
       <p className="text-lg">Total active time: {formatDuration(day.totalSeconds)}</p>
       <section className={card}>
         <h2 className={cardTitle}>By category</h2>
-        <Legend byCategory={day.byCategory} />
+        <Legend byCategory={day.byCategory} custom={custom} />
       </section>
       <section className={card}>
         <h2 className={cardTitle}>Day timeline</h2>
@@ -125,13 +136,13 @@ export function UsageView({
           {slots.map((s) => (
             <div
               key={s.minuteOfDay}
-              title={`${hhmm(s.minuteOfDay)} ${label(s.category)}`}
+              title={`${hhmm(s.minuteOfDay)} ${categoryLabel(s.category, custom)}`}
               className="absolute top-0 h-full"
               style={{
                 left: `${(s.minuteOfDay / 1440) * 100}%`,
                 width: `${100 / 1440}%`,
                 minWidth: 1,
-                backgroundColor: CATEGORY_COLORS[s.category],
+                backgroundColor: categoryColor(s.category),
               }}
             />
           ))}
@@ -142,7 +153,7 @@ export function UsageView({
           <span>24:00</span>
         </div>
       </section>
-      <Sites sites={day.topSites} overrides={result.overrides} />
+      <Sites sites={day.topSites} overrides={result.overrides} custom={custom} />
     </div>
   );
 }

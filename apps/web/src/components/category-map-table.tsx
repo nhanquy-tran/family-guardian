@@ -1,10 +1,10 @@
 "use client";
 
-import { CATEGORIES } from "@fg/shared";
+import { CATEGORIES, type CustomCategory } from "@fg/shared";
 import { useState, type ReactElement } from "react";
 import type { MapRow, MapSource } from "../lib/category-map";
 import { categoryLabel } from "../lib/category-label";
-import { CATEGORY_COLORS } from "../lib/usage";
+import { categoryColor } from "../lib/usage";
 import { input, label, link, pillGrey, table, td, th } from "./ui";
 
 const SOURCE_LABEL: Record<MapSource, string> = { "built-in": "Built-in", family: "Your change", unlisted: "Not in the list" };
@@ -21,7 +21,7 @@ export function filterRows(rows: MapRow[], query: string, category: string): Map
 }
 
 /** Searchable mapping table; renders every row on the server so it works without JavaScript. */
-export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
+export function CategoryMapTable({ rows, customCategories = [] }: { rows: MapRow[]; customCategories?: CustomCategory[] }): ReactElement {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const shown = filterRows(rows, query, category);
@@ -47,6 +47,9 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{categoryLabel(c)}</option>
           ))}
+          {customCategories.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
         </select>
       </div>
       <div className="relative -mx-3 overflow-x-auto">
@@ -68,8 +71,8 @@ export function CategoryMapTable({ rows }: { rows: MapRow[] }): ReactElement {
                 </td>
                 <td className={td}>
                   <span className="inline-flex items-center gap-2">
-                    <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: CATEGORY_COLORS[r.category] }} />
-                    {categoryLabel(r.category)}
+                    <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: categoryColor(r.category) }} />
+                    {categoryLabel(r.category, customCategories)}
                   </span>
                 </td>
                 <td className={`${td} text-ink-2`}>

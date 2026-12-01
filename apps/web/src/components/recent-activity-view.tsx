@@ -1,9 +1,9 @@
-import { CATEGORIES, type Category } from "@fg/shared";
+import type { CustomCategory } from "@fg/shared";
 import type { ReactElement } from "react";
 import { categoryLabel } from "../lib/category-label";
 import { browserLabel, formatLastSeen } from "../lib/devices/status";
 import type { ChildRecent, RecentResult } from "../lib/recent-activity";
-import { CATEGORY_COLORS, formatDuration } from "../lib/usage";
+import { categoryColor, formatDuration, usedCategoryKeys } from "../lib/usage";
 import { LocalTime } from "./local-time";
 import { alertError, buttonSecondary, card, eyebrow, pillGrey, pillLive, statLabel, statValue } from "./ui";
 
@@ -17,8 +17,9 @@ function Tile({ value, label, children }: { value: string; label: string; childr
   );
 }
 
-function ChildCard({ child, now }: { child: ChildRecent; now: Date }) {
-  const categories = CATEGORIES.filter((c) => child.byCategory[c] > 0).sort((a, b) => child.byCategory[b] - child.byCategory[a]);
+function ChildCard({ child, now, custom }: { child: ChildRecent; now: Date; custom: readonly CustomCategory[] }) {
+  const seconds = (c: string) => child.byCategory[c] ?? 0;
+  const categories = usedCategoryKeys(child.byCategory).sort((a, b) => seconds(b) - seconds(a));
   const topSeconds = child.topSites[0]?.seconds ?? 0;
   const blockedTotal = child.blocked.reduce((s, b) => s + b.count, 0);
   return (
@@ -63,13 +64,13 @@ function ChildCard({ child, now }: { child: ChildRecent; now: Date }) {
                 <li key={s.domain} className="text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-ink">{s.domain}</span>
-                    <span className={pillGrey}>{categoryLabel(s.category)}</span>
+                    <span className={pillGrey}>{categoryLabel(s.category, custom)}</span>
                     <span className="tabular-nums text-ink-2">{formatDuration(s.seconds)}</span>
                   </div>
                   <div className="mt-1.5 h-1 overflow-hidden rounded-pill bg-shell" aria-hidden>
                     <div
                       className="h-full rounded-pill"
-                      style={{ width: `${topSeconds ? Math.max(4, (s.seconds / topSeconds) * 100) : 0}%`, backgroundColor: CATEGORY_COLORS[s.category] }}
+                      style={{ width: `${topSeconds ? Math.max(4, (s.seconds / topSeconds) * 100) : 0}%`, backgroundColor: categoryColor(s.category) }}
                     />
                   </div>
                 </li>
@@ -79,11 +80,11 @@ function ChildCard({ child, now }: { child: ChildRecent; now: Date }) {
           <section className="min-w-0">
             <h3 className="mb-3 text-sm font-medium text-ink">By category</h3>
             <ul className="space-y-2.5">
-              {categories.map((c: Category) => (
+              {categories.map((c) => (
                 <li key={c} className="flex items-center gap-2.5 text-sm">
-                  <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: CATEGORY_COLORS[c] }} />
-                  <span className="flex-1 text-ink">{categoryLabel(c)}</span>
-                  <span className="tabular-nums text-ink-2">{formatDuration(child.byCategory[c])}</span>
+                  <span aria-hidden className="size-2.5 shrink-0 rounded-pill" style={{ backgroundColor: categoryColor(c) }} />
+                  <span className="flex-1 text-ink">{categoryLabel(c, custom)}</span>
+                  <span className="tabular-nums text-ink-2">{formatDuration(seconds(c))}</span>
                 </li>
               ))}
             </ul>
@@ -122,7 +123,7 @@ export function RecentActivityView({ result, now }: { result: RecentResult; now:
   return (
     <div className="space-y-6">
       {result.children.map((child) => (
-        <ChildCard key={child.childId} child={child} now={now} />
+        <ChildCard key={child.childId} child={child} now={now} custom={result.custom ?? []} />
       ))}
     </div>
   );

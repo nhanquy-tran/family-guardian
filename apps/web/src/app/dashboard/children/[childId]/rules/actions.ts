@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { addCategoryRule, addDomainRule, removeBlockRule, type BlockRuleResult } from "../../../../../lib/block-rules";
-import { CATEGORIES } from "@fg/shared";
+import { CATEGORIES, isCustomCategoryId } from "@fg/shared";
 import { saveAllowedHours } from "../../../../../lib/allowed-hours";
 import { saveDailyLimits } from "../../../../../lib/daily-limits";
 import { createClient } from "../../../../../lib/supabase/server";
@@ -33,6 +33,10 @@ export async function addCategoryAction(formData: FormData): Promise<void> {
 export async function saveLimitsAction(formData: FormData): Promise<void> {
   const childId = field(formData, "childId");
   const values = Object.fromEntries(CATEGORIES.map((c) => [c, field(formData, `limit_${c}`)]));
+  for (const key of formData.keys()) {
+    const id = key.startsWith("limit_") ? key.slice("limit_".length) : "";
+    if (isCustomCategoryId(id)) values[id] = field(formData, key);
+  }
   const result = await saveDailyLimits(await createClient(), childId, values);
   const path = pathFor(childId);
   if (result.ok) {
@@ -58,5 +62,5 @@ export async function saveAllowedHoursAction(formData: FormData): Promise<void> 
 
 export async function removeRuleAction(formData: FormData): Promise<void> {
   const childId = field(formData, "childId");
-  finish(childId, await removeBlockRule(await createClient(), field(formData, "ruleId")));
+  finish(childId, await removeBlockRule(await createClient(), field(formData, "ruleId"), childId));
 }

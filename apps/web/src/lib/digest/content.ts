@@ -1,4 +1,11 @@
-import { computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
+import {
+  computeFocusScore,
+  homeworkDomainsFor,
+  type Category,
+  type CategoryKey,
+  type CustomCategory,
+  type UsageEntry,
+} from "@fg/shared";
 import type { DuePeriod } from "./schedule";
 
 export type DigestChild = {
@@ -26,6 +33,8 @@ export interface DigestSource {
   listSiteAccessIncidents(childIds: string[], start: string, end: string): Promise<DigestIncident[]>;
   /** Usage rows of one child in [start, end), rows `from` to `to` inclusive (a page). Rejects on failure. */
   readUsage(childId: string, start: string, end: string, from: number, to: number): Promise<UsageEntry[]>;
+  /** The family's category overrides (custom rows as their id) and custom categories (ADR 0026). Rejects on failure. */
+  listCategories?(familyId: string): Promise<{ overrides: Record<string, CategoryKey>; custom: CustomCategory[] }>;
 }
 
 export type BuildDigestInput = {

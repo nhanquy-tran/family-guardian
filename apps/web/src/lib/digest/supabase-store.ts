@@ -1,5 +1,6 @@
-import type { Category } from "@fg/shared";
+import type { Category, CustomCategory } from "@fg/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mergeOverrideRows, OVERRIDE_COLUMNS, type OverrideRow } from "../family-categories";
 import { browserLabel } from "../devices/status";
 import type { DigestChild, DigestIncident, DigestSource } from "./content";
 import type { DigestStore } from "./send";
@@ -99,6 +100,8 @@ type DeviceRow = { id: string; child_id: string; browser: string; os: string };
 type AlertRow = { device_id: string; incident_last_seen_at: string; resolved_at: string | null };
 type UsageRow = { minute_utc: string; domain: string; seconds: number };
 
+const PAGE = 1000;
+
 export function createDigestSource(client: SupabaseClient): DigestSource {
   const deviceIdCache = new Map<string, string[]>();
   async function deviceIds(childId: string): Promise<string[]> {
@@ -190,6 +193,26 @@ export function createDigestSource(client: SupabaseClient): DigestSource {
         });
       }
       return incidents;
+    },
+
+    // Service role: every read names the family explicitly.
+    async listCategories(familyId) {
+      const rows: OverrideRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await client
+          .from("domain_categories")
+          .select(OVERRIDE_COLUMNS)
+          .or(`family_id.is.null,family_id.eq.${familyId}`)
+          .order("domain")
+          .order("family_id", { nullsFirst: true })
+          .range(from, from + PAGE - 1);
+        if (error || !data) fail("list categories");
+        rows.push(...(data as OverrideRow[]));
+        if (data.length < PAGE) break;
+      }
+      const { data: custom, error } = await client.from("family_categories").select("id, name").eq("family_id", familyId);
+      if (error || !custom) fail("list family categories");
+      return { overrides: mergeOverrideRows(rows), custom: (custom as CustomCategory[]).map(({ id, name }) => ({ id, name })) };
     },
 
     async readUsage(childId, start, end, from, to) {

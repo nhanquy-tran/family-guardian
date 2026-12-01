@@ -1,13 +1,12 @@
 import {
   BlockedAttempt,
   HeartbeatEnvelope,
-  OtherUsage as OtherUsageSchema,
   MAX_BLOCKED_ATTEMPTS,
   MAX_HEARTBEAT_ENTRIES,
   UsageEntry,
   type HeartbeatResponse,
-  type OtherUsage,
 } from "@fg/shared";
+import { otherUsageFields, type OtherUsageFields, type OtherUsageWithCustom } from "./other-usage";
 import { hashDeviceToken } from "./token";
 
 export interface HeartbeatStore {
@@ -15,7 +14,7 @@ export interface HeartbeatStore {
   upsertUsage(rows: { device_id: string; minute_utc: string; domain: string; seconds: number }[]): Promise<void>;
   insertBlocked(rows: { device_id: string; at: string; domain: string }[]): Promise<void>;
   updateDevice(deviceId: string, patch: { last_seen_at: string; browser: string; extension_version: string; site_access?: boolean }): Promise<void>;
-  otherUsage(deviceId: string): Promise<OtherUsage | null>;
+  otherUsage(deviceId: string): Promise<OtherUsageWithCustom | null>;
 }
 
 export type HeartbeatInput = {
@@ -28,7 +27,7 @@ export type HeartbeatInput = {
 
 export type HeartbeatResult = {
   status: 200 | 400 | 401 | 413 | 500;
-  body: (HeartbeatResponse & { otherUsage?: OtherUsage }) | { error: string };
+  body: (HeartbeatResponse & OtherUsageFields) | { error: string };
 };
 
 type UsageRow = { device_id: string; minute_utc: string; domain: string; seconds: number };
@@ -130,8 +129,8 @@ export async function handleHeartbeat(input: HeartbeatInput): Promise<HeartbeatR
 
   input.log({ accepted: rows.size, skipped });
   try {
-    const parsed = OtherUsageSchema.safeParse(await store.otherUsage(device.deviceId));
-    if (parsed.success) return { status: 200, body: { rulesVersion: device.rulesVersion, otherUsage: parsed.data } };
+    const other = otherUsageFields(await store.otherUsage(device.deviceId));
+    return { status: 200, body: { rulesVersion: device.rulesVersion, ...other } };
   } catch {
     // optional field: the heartbeat still succeeds without it
   }

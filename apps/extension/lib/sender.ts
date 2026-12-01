@@ -3,9 +3,10 @@ import {
   HeartbeatRequest,
   HeartbeatResponse,
   MAX_HEARTBEAT_ENTRIES,
+  type OtherCustomUsage,
   type OtherUsage,
 } from "@fg/shared";
-import { parseOtherUsage } from "./limits";
+import { parseOtherCustomUsage, parseOtherUsage } from "./limits";
 import { parseBlockedQueue, pruneBlocked } from "./blocked";
 import type { BrowserName } from "./browser-info";
 import { parseQueue, pruneQueue } from "./queue";
@@ -25,7 +26,7 @@ export interface FlushDeps {
 }
 
 export type FlushResult =
-  | { kind: "ok"; rulesVersion: number; otherUsage?: OtherUsage }
+  | { kind: "ok"; rulesVersion: number; otherUsage?: OtherUsage; otherCustomUsage?: OtherCustomUsage }
   | { kind: "failed" }
   | { kind: "unauthorized" };
 
@@ -58,7 +59,13 @@ async function send(
     const parsed = HeartbeatResponse.safeParse(raw);
     if (!parsed.success) return { kind: "failed" };
     const otherUsage = parseOtherUsage(raw);
-    return { kind: "ok", rulesVersion: parsed.data.rulesVersion, ...(otherUsage ? { otherUsage } : {}) };
+    const otherCustomUsage = otherUsage ? parseOtherCustomUsage(raw) : undefined;
+    return {
+      kind: "ok",
+      rulesVersion: parsed.data.rulesVersion,
+      ...(otherUsage ? { otherUsage } : {}),
+      ...(otherCustomUsage ? { otherCustomUsage } : {}),
+    };
   } catch {
     return { kind: "failed" };
   }

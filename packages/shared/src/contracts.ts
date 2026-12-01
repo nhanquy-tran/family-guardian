@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CATEGORIES } from "./categories";
+import { CATEGORY_NAME_MAX, CUSTOM_CATEGORY_ID, MAX_CUSTOM_CATEGORIES } from "./custom-categories";
 import { BROWSER_NAMES } from "./extension";
 
 export const MAX_HEARTBEAT_ENTRIES = 1440;
@@ -49,6 +50,11 @@ export function parseAllowedHours(start: unknown, end: unknown): AllowedHours | 
   return { start, end };
 }
 
+const CustomCategoryId = z.string().regex(CUSTOM_CATEGORY_ID);
+
+/** UTF-16 length can be up to twice the 40 characters the database allows. */
+export const CustomCategorySchema = z.object({ id: CustomCategoryId, name: z.string().min(1).max(CATEGORY_NAME_MAX * 2) });
+
 export const RulesResponse = z.object({
   rulesVersion: z.number().int().nonnegative(),
   domains: z.array(z.string()).max(MAX_RULE_DOMAINS),
@@ -68,6 +74,17 @@ export const RulesResponse = z.object({
     .refine((h) => h.start !== h.end)
     .nullable()
     .default(null),
+  // Custom categories (ADR 0026): new optional fields; older extensions strip them.
+  customCategories: z.array(CustomCategorySchema).max(MAX_CUSTOM_CATEGORIES).optional(),
+  customOverrides: z
+    .record(z.string().max(253), CustomCategoryId)
+    .refine((m) => Object.keys(m).length <= MAX_RULE_DOMAINS)
+    .optional(),
+  customLimits: z
+    .array(z.object({ id: CustomCategoryId, minutesPerDay: z.number().int().min(5).max(1440) }))
+    .max(MAX_CUSTOM_CATEGORIES)
+    .refine((l) => new Set(l.map((x) => x.id)).size === l.length)
+    .optional(),
 });
 
 export const OtherUsage = z.object({
@@ -75,6 +92,13 @@ export const OtherUsage = z.object({
   seconds: z.partialRecord(z.enum(CATEGORIES), z.number().int().min(0)),
 });
 export type OtherUsage = z.infer<typeof OtherUsage>;
+
+/** The other devices' seconds per custom category, sent next to `otherUsage` (which never carries custom keys). */
+export const OtherCustomUsage = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  seconds: z.record(CustomCategoryId, z.number().int().min(0)),
+});
+export type OtherCustomUsage = z.infer<typeof OtherCustomUsage>;
 
 export type RulesResponse = z.infer<typeof RulesResponse>;
 export type BlockedAttempt = z.infer<typeof BlockedAttempt>;

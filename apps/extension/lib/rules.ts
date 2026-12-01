@@ -1,6 +1,6 @@
-import { MAX_RULE_DOMAINS, RulesResponse, type Category } from "@fg/shared";
+import { MAX_RULE_DOMAINS, mergeCategoryOverrides, RulesResponse, type CategoryKey } from "@fg/shared";
 import { ALLOWED_HOURS_RULE_ID, reconcileHours } from "./hours";
-import { buildLimitRules, evaluateLimitBlocks, parseOtherUsage } from "./limits";
+import { buildLimitRules, evaluateLimitBlocks, parseOtherCustomUsage, parseOtherUsage, type CategoryLimit } from "./limits";
 import type { Get, KeyValueStore } from "./storage";
 
 export interface Rule {
@@ -46,7 +46,7 @@ export function buildRules(domains: string[]): Rule[] {
 export async function applyRules(
   dnr: Dnr,
   domains: string[],
-  limitBlocked: Record<string, Category> = {},
+  limitBlocked: Record<string, CategoryKey> = {},
 ): Promise<void> {
   const existing = await dnr.getDynamicRules();
   const manual = buildRules(domains);
@@ -65,14 +65,24 @@ export async function syncRules(deps: SyncDeps): Promise<SyncResult> {
     const raw: unknown = await response.json();
     const parsed = RulesResponse.safeParse(raw);
     if (!parsed.success) return { kind: "failed" };
-    const { domains, limits, timezone, categoryOverrides, allowedHours } = parsed.data;
+    const { domains, timezone, allowedHours } = parsed.data;
+    // Custom categories (ADR 0026) join the built-in ones under their id; one map and one list from here on.
+    const limits: CategoryLimit[] = [
+      ...parsed.data.limits,
+      ...(parsed.data.customLimits ?? []).map((l) => ({ category: l.id, minutesPerDay: l.minutesPerDay })),
+    ];
+    const categoryOverrides = mergeCategoryOverrides(parsed.data.categoryOverrides, parsed.data.customOverrides ?? {});
+    const customNames = Object.fromEntries((parsed.data.customCategories ?? []).map((c) => [c.id, c.name]));
     const now = deps.now ?? Date.now();
     const fresh = parseOtherUsage(raw);
+    const freshCustom = fresh === undefined ? undefined : (parseOtherCustomUsage(raw) ?? { day: fresh.day, seconds: {} });
     if (fresh !== undefined) await deps.store.set("otherUsage", fresh);
+    if (freshCustom !== undefined) await deps.store.set("otherCustomUsage", freshCustom);
     const limitBlocked = evaluateLimitBlocks({
       limits,
       usage: await deps.store.get("limitUsage"),
       otherUsage: fresh ?? (await deps.store.get("otherUsage")),
+      otherCustomUsage: freshCustom ?? (await deps.store.get("otherCustomUsage")),
       overrides: categoryOverrides,
       manualDomains: domains,
       now,
@@ -83,6 +93,7 @@ export async function syncRules(deps: SyncDeps): Promise<SyncResult> {
     if (timezone === undefined) await deps.store.remove(["rulesTimezone"]);
     else await deps.store.set("rulesTimezone", timezone);
     await deps.store.set("rulesOverrides", categoryOverrides);
+    await deps.store.set("rulesCustomNames", customNames);
     await deps.store.set("limitBlocked", limitBlocked);
     await deps.store.set("rulesDomains", parsed.data.domains);
     if (allowedHours === null) await deps.store.remove(["rulesAllowedHours"]);

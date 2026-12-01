@@ -3,7 +3,7 @@ import { type PairResult, pairWithCode, readToken } from "./pairing";
 import { enqueue, parseQueue, pruneQueue } from "./queue";
 import { flushQueue } from "./sender";
 import { addBlocked, parseBlockedQueue } from "./blocked";
-import { categorize } from "@fg/shared";
+import { categoryKeyOf } from "@fg/shared";
 import {
   addUsage,
   dayKey,
@@ -112,10 +112,10 @@ export function createController(deps: ControllerDeps): Controller {
     const domain = (await loadTracker()).domain;
     const timezone = await store.get("rulesTimezone");
     const tz = typeof timezone === "string" ? timezone : undefined;
-    const category = domain === null ? null : categorize(domain, readOverrides(await store.get("rulesOverrides")));
+    const category = domain === null ? null : categoryKeyOf(domain, readOverrides(await store.get("rulesOverrides")));
     const day = dayKey(now, tz);
     const usage = readUsage(await store.get("limitUsage"), day);
-    const seconds = withOtherUsage(usage.seconds, await store.get("otherUsage"), day);
+    const seconds = withOtherUsage(usage.seconds, await store.get("otherUsage"), day, await store.get("otherCustomUsage"));
     const left = minutesLeft(readLimits(await store.get("rulesLimits")), seconds, category);
     await setBadge(left === null ? "" : String(left));
   }
@@ -191,7 +191,10 @@ export function createController(deps: ControllerDeps): Controller {
       post: deps.post,
     });
     if (result.kind === "unauthorized") await store.set("authState", "rejected");
-    if (result.kind === "ok" && result.otherUsage !== undefined) await store.set("otherUsage", result.otherUsage);
+    if (result.kind === "ok" && result.otherUsage !== undefined) {
+      await store.set("otherUsage", result.otherUsage);
+      await store.set("otherCustomUsage", result.otherCustomUsage ?? { day: result.otherUsage.day, seconds: {} });
+    }
     if (result.kind === "ok" && deps.get !== undefined && deps.dnr !== undefined) {
       const stored = await store.get("rulesVersion");
       if (stored !== result.rulesVersion) {
@@ -210,6 +213,7 @@ export function createController(deps: ControllerDeps): Controller {
       limits: await store.get("rulesLimits"),
       usage: await store.get("limitUsage"),
       otherUsage: await store.get("otherUsage"),
+      otherCustomUsage: await store.get("otherCustomUsage"),
       overrides: await store.get("rulesOverrides"),
       manualDomains,
       now,

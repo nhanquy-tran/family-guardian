@@ -1,6 +1,6 @@
 import { ActionForm } from "./action-form";
 import Link from "next/link";
-import { CATEGORIES } from "@fg/shared";
+import { CATEGORIES, type CustomCategory } from "@fg/shared";
 import { CATEGORY_EXAMPLES, categoryLabel } from "../lib/category-label";
 import type { ReactElement } from "react";
 import type { BlockRule } from "../lib/block-rules";
@@ -27,6 +27,8 @@ export type BlockRulesViewProps = {
   childName: string;
   rules: BlockRule[];
   error: string | null;
+  /** The family's own categories, listed after the built-in ones. */
+  customCategories?: CustomCategory[];
   actions?: { addDomainAction: FormAction; addCategoryAction: FormAction; removeRuleAction: FormAction };
 };
 
@@ -38,7 +40,7 @@ const MESSAGES: Record<string, string> = {
   failed: "Rules could not be loaded or saved. Please try again.",
 };
 
-export function BlockRulesView({ childId, childName, rules, error, actions }: BlockRulesViewProps): ReactElement {
+export function BlockRulesView({ childId, childName, rules, error, customCategories = [], actions }: BlockRulesViewProps): ReactElement {
   return (
     <div className="space-y-6">
       <PageHeader
@@ -80,6 +82,9 @@ export function BlockRulesView({ childId, childName, rules, error, actions }: Bl
               {CATEGORIES.map((category) => (
                 <option key={category} value={category}>{categoryLabel(category)}</option>
               ))}
+              {customCategories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
             </select>
             <button type="submit" className={buttonSecondary}>Block category</button>
           </ActionForm>
@@ -89,7 +94,11 @@ export function BlockRulesView({ childId, childName, rules, error, actions }: Bl
             <ul className="divide-y divide-line border-t border-line">
               {rules.map((rule) => (
                 <li key={rule.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <span className="min-w-0 flex-1 break-words text-ink">{rule.value}</span>
+                  <span className="min-w-0 flex-1 break-words text-ink">
+                    {rule.kind === "category" && !(CATEGORIES as readonly string[]).includes(rule.value)
+                      ? categoryLabel(rule.value, customCategories)
+                      : rule.value}
+                  </span>
                   <span className={pillGrey}>{rule.kind}</span>
                   <ActionForm action={actions?.removeRuleAction}>
                     <input type="hidden" name="childId" value={childId} />

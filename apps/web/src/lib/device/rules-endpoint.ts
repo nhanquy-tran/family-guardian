@@ -1,4 +1,13 @@
-import { categoryDomains, MAX_RULE_DOMAINS, OtherUsage as OtherUsageSchema, RulesResponse, type Category, type OtherUsage } from "@fg/shared";
+import {
+  categoryDomains,
+  MAX_CUSTOM_CATEGORIES,
+  MAX_RULE_DOMAINS,
+  mergeCategoryOverrides,
+  RulesResponse,
+  type Category,
+  type CustomCategory,
+} from "@fg/shared";
+import { otherUsageFields, type OtherUsageFields, type OtherUsageWithCustom } from "./other-usage";
 import { hashDeviceToken } from "./token";
 
 export interface RulesStore {
@@ -6,15 +15,22 @@ export interface RulesStore {
   listLimits(childId: string): Promise<{ category: Category; minutesPerDay: number }[]>;
   listRules(childId: string): Promise<{ kind: "domain" | "category"; value: string }[]>;
   /** Global rows (familyId null) and the family's rows; the handler lets family rows win. */
-  listCategoryOverrides(familyId: string): Promise<{ familyId: string | null; domain: string; category: Category }[]>;
-  otherUsage(deviceId: string): Promise<OtherUsage | null>;
+  listCategoryOverrides(
+    familyId: string,
+  ): Promise<{ familyId: string | null; domain: string; category: Category; customCategoryId?: string | null }[]>;
+  otherUsage(deviceId: string): Promise<OtherUsageWithCustom | null>;
+  /** The family's custom categories, oldest first (ADR 0026); absent in stores that predate them. */
+  listCustomCategories?(familyId: string): Promise<CustomCategory[]>;
+  listCustomLimits?(childId: string): Promise<{ id: string; minutesPerDay: number }[]>;
+  /** Ids of the custom categories blocked for the child. */
+  listCustomBlocks?(childId: string): Promise<string[]>;
 }
 
 export type RulesInput = { authorization: string | null; store: RulesStore };
 
 export type RulesResult = {
   status: 200 | 401 | 500;
-  body: (RulesResponse & { otherUsage?: OtherUsage }) | { error: string };
+  body: (RulesResponse & OtherUsageFields) | { error: string };
   headers: Record<string, string>;
 };
 
@@ -32,14 +48,29 @@ export async function handleRules({ authorization, store }: RulesInput): Promise
     const rules = await store.listRules(child.childId);
     const rows = await store.listCategoryOverrides(child.familyId);
     const limits = await store.listLimits(child.childId);
+    const customCategories = ((await store.listCustomCategories?.(child.familyId)) ?? []).slice(0, MAX_CUSTOM_CATEGORIES);
+    const customIds = new Set(customCategories.map((c) => c.id));
+    const customLimits = ((await store.listCustomLimits?.(child.childId)) ?? []).filter((l) => customIds.has(l.id));
+    const customBlocks = ((await store.listCustomBlocks?.(child.childId)) ?? []).filter((id) => customIds.has(id));
+
+    // Custom rows go only in customOverrides; a row whose category is not listed is ignored.
+    const customOverrides: Record<string, string> = {};
+    let customCount = 0;
+    for (const row of rows) {
+      const id = row.customCategoryId;
+      if (row.familyId === null || !id || !customIds.has(id) || customCount >= MAX_RULE_DOMAINS) continue;
+      customOverrides[row.domain] = id;
+      customCount++;
+    }
+    const builtInRows = rows.filter((row) => !row.customCategoryId);
     const overrides: Record<string, Category> = {};
-    for (const row of rows) if (row.familyId === null) overrides[row.domain] = row.category;
-    for (const row of rows) if (row.familyId !== null) overrides[row.domain] = row.category;
+    for (const row of builtInRows) if (row.familyId === null) overrides[row.domain] = row.category;
+    for (const row of builtInRows) if (row.familyId !== null) overrides[row.domain] = row.category;
 
     const capped: Record<string, Category> = {};
     const mergedKeys = [
-      ...rows.filter((r) => r.familyId !== null).map((r) => r.domain),
-      ...rows.filter((r) => r.familyId === null).map((r) => r.domain),
+      ...builtInRows.filter((r) => r.familyId !== null).map((r) => r.domain),
+      ...builtInRows.filter((r) => r.familyId === null).map((r) => r.domain),
     ];
     let count = 0;
     for (const key of new Set(mergedKeys)) {
@@ -53,8 +84,8 @@ export async function handleRules({ authorization, store }: RulesInput): Promise
 
     const explicit = [...new Set(rules.filter((r) => r.kind === "domain").map((r) => r.value))].sort();
     const expanded = categoryDomains({
-      categories: rules.filter((r) => r.kind === "category").map((r) => r.value as Category),
-      overrides: capped,
+      categories: [...rules.filter((r) => r.kind === "category").map((r) => r.value), ...customBlocks],
+      overrides: mergeCategoryOverrides(capped, customOverrides),
       exclude: explicit,
       limit: Math.max(0, MAX_RULE_DOMAINS - explicit.length),
     });
@@ -66,15 +97,15 @@ export async function handleRules({ authorization, store }: RulesInput): Promise
       timezone: child.timezone,
       categoryOverrides: capped,
       allowedHours: child.allowedHours,
+      ...(customCategories.length > 0 ? { customCategories, customOverrides, customLimits } : {}),
     });
-    let other: OtherUsage | undefined;
+    let other: OtherUsageFields = {};
     try {
-      const parsed = OtherUsageSchema.safeParse(await store.otherUsage(child.deviceId));
-      if (parsed.success) other = parsed.data;
+      other = otherUsageFields(await store.otherUsage(child.deviceId));
     } catch {
-      other = undefined;
+      other = {};
     }
-    return { status: 200, body: other ? { ...body, otherUsage: other } : body, headers: HEADERS };
+    return { status: 200, body: { ...body, ...other }, headers: HEADERS };
   } catch {
     return fail(500, "server_error");
   }
