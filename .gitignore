@@ -21,3 +21,7 @@ e2e/screenshots/
 # AI factory core, cloned at run time (npm run factory:core)
 .factory/core/
 .factory/tmp/
+
+# Mutation testing (Stryker)
+.stryker-tmp/
+reports/mutation/
