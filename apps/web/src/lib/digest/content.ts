@@ -1,3 +1,4 @@
+import { ACTIVE_TIME_NOTE } from "../active-time";
 import {
   computeFocusScore,
   homeworkDomainsFor,
@@ -189,6 +190,7 @@ export async function buildDigest(input: BuildDigestInput): Promise<DigestMessag
     : `Family Guardian: daily digest ${period.periodStart}`;
   const text = [
     ...(sections.length ? [sections.join("\n\n")] : ["No children in this family yet."]),
+    ACTIVE_TIME_NOTE,
     "An offline laptop is normal if it was switched off.",
     `Dashboard: ${input.appUrl}/dashboard`,
   ].join("\n\n");

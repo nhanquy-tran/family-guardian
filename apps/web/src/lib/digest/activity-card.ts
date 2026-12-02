@@ -1,3 +1,4 @@
+import { ACTIVE_TIME_NOTE } from "../active-time";
 import { categoryKeyOf, type CategoryKey, type CustomCategory, type UsageEntry } from "@fg/shared";
 import { categoryLabel } from "../category-label";
 import { categoryColor, usedCategoryKeys } from "../usage";
@@ -172,6 +173,7 @@ export function renderDigestHtml(title: string, cards: string[], appUrl: string)
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;margin:0 auto"><tr><td>` +
     `<h1 style="${FONT}font-size:28px;font-weight:normal;color:${INK};margin:0 0 20px">${escapeHtml(title)}</h1>` +
     body +
+    `<p style="${FONT}font-size:13px;color:${INK_2}">${escapeHtml(ACTIVE_TIME_NOTE)}</p>` +
     `<p style="${FONT}font-size:13px;color:${INK_2}">An offline laptop is normal if it was switched off.</p>` +
     `<p style="${FONT}font-size:14px"><a href="${escapeHtml(appUrl)}/dashboard" style="color:${ACCENT_INK}">Open the dashboard</a></p>` +
     `</td></tr></table></body></html>`

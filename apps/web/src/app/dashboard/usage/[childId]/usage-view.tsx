@@ -1,3 +1,4 @@
+import { ACTIVE_TIME_NOTE } from "../../../../lib/active-time";
 import {
   buildTimeline,
   categoryKeyOf,
@@ -96,6 +97,7 @@ export function UsageView({
     return (
       <div className="space-y-6">
         <p className="text-sm">Total this week: {formatDuration(total)}</p>
+        <p className="text-sm text-ink-2">{ACTIVE_TIME_NOTE}</p>
         <ul className="space-y-2">
           {week.days.map((d) => (
             <li key={d.day} className="text-sm">
@@ -126,6 +128,7 @@ export function UsageView({
   return (
     <div className="space-y-6">
       <p className="text-lg">Total active time: {formatDuration(day.totalSeconds)}</p>
+      <p className="text-sm text-ink-2">{ACTIVE_TIME_NOTE}</p>
       <section className={card}>
         <h2 className={cardTitle}>By category</h2>
         <Legend byCategory={day.byCategory} custom={custom} />
