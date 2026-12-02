@@ -2,18 +2,12 @@ name: E2E
 
 # Dashboard end-to-end tests and screenshots against a local Supabase stack (ADR 0021).
 # Also on PRs that change what the dashboard runs on: unit tests prove a proxy, this proves the real app
-# (pstack "Prove It Works"; #163 merged e2e flows that had never run). Not a required check: the gate reads it.
+# (pstack "Prove It Works"; #163 merged e2e flows that had never run).
 # On a PR, the classify job compares with the last commit e2e passed on and skips the suite when only comments,
 # formatting, unit tests, docs or specs changed (tools/ci/classify-change.mjs). Main runs it after every merge.
+# Every PR runs the workflow (no path filter), so the `e2e result` job always reports and is a required check (#217).
 on:
   pull_request:
-    paths:
-      - "apps/web/**"
-      - "packages/shared/**"
-      - "supabase/**"
-      - "e2e/**"
-      - "tools/ci/**"
-      - ".github/workflows/e2e.yml"
   push:
     branches: [main]
     paths:
@@ -79,13 +73,26 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Start local Supabase (applies supabase/migrations)
         # One retry: Docker networking on the runner sometimes fails before any test runs (#216).
+        # The dashboard uses Postgres, PostgREST, Auth and Kong only; the other services are skipped.
         run: |
           for attempt in 1 2; do
-            npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor && exit 0
+            npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta,mailpit && exit 0
             echo "Supabase start failed (attempt $attempt)"; npx supabase stop --no-backup || true; sleep 10
           done
           exit 1
-      - run: npx playwright install --with-deps chromium
+      - id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        working-directory: e2e
+      - id: browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
         working-directory: e2e
       - run: npm run e2e
       - if: always()
@@ -102,3 +109,22 @@ jobs:
           retention-days: 7
       - if: always()
         run: npx supabase stop --no-backup
+
+  # The required check: green when e2e passed or was not needed, red when classify or e2e failed or was cancelled.
+  result:
+    name: e2e result
+    needs: [classify, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          CLASSIFY: ${{ needs.classify.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "classify=$CLASSIFY e2e=$E2E"
+          case "$E2E" in
+            success) exit 0 ;;
+            skipped) [ "$CLASSIFY" = "success" ] && exit 0 ;;
+          esac
+          exit 1
