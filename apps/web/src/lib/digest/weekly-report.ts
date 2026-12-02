@@ -1,3 +1,4 @@
+import { ACTIVE_TIME_NOTE } from "../active-time";
 import {
   categoryKeyOf,
   computeFocusScore,
@@ -108,6 +109,7 @@ function renderText(reports: ChildReport[], appUrl: string): string {
   });
   return [
     ...(sections.length ? [sections.join("\n\n")] : ["No children in this family yet."]),
+    ACTIVE_TIME_NOTE,
     `Dashboard: ${appUrl}/dashboard`,
   ].join("\n\n");
 }
@@ -136,7 +138,7 @@ function renderHtml(reports: ChildReport[], appUrl: string, title: string): stri
     return parts.join("");
   });
   const body = sections.length ? sections.join("") : "<p>No children in this family yet.</p>";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><h1>Weekly report</h1>${body}<p><a href="${escapeHtml(appUrl)}/dashboard">Open the dashboard</a></p></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><h1>Weekly report</h1>${body}<p>${escapeHtml(ACTIVE_TIME_NOTE)}</p><p><a href="${escapeHtml(appUrl)}/dashboard">Open the dashboard</a></p></body></html>`;
 }
 
 export async function buildWeeklyReport(input: BuildWeeklyReportInput): Promise<WeeklyReportMessage> {

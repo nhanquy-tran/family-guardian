@@ -1,3 +1,4 @@
+import { ACTIVE_TIME_NOTE } from "../lib/active-time";
 import type { CustomCategory } from "@fg/shared";
 import type { ReactElement } from "react";
 import { categoryLabel } from "../lib/category-label";
@@ -125,6 +126,7 @@ export function RecentActivityView({ result, now }: { result: RecentResult; now:
       {result.children.map((child) => (
         <ChildCard key={child.childId} child={child} now={now} custom={result.custom ?? []} />
       ))}
+      {result.children.length > 0 ? <p className="text-sm text-ink-2">{ACTIVE_TIME_NOTE}</p> : null}
     </div>
   );
 }

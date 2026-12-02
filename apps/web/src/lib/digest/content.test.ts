@@ -1,6 +1,7 @@
 import { computeFocusScore, homeworkDomainsFor, type Category, type UsageEntry } from "@fg/shared";
 import { describe, expect, it, vi } from "vitest";
 import { buildDigest, type DigestBlock, type DigestChild, type DigestDevice, type DigestIncident, type DigestSource } from "./content";
+import { ACTIVE_TIME_NOTE } from "../active-time";
 import type { DuePeriod } from "./schedule";
 
 const APP_URL = "https://app.example.test";
@@ -418,5 +419,13 @@ describe("buildDigest", () => {
     expect(devicesDown.html).not.toContain("khanacademy.org");
     // Without the categories the card would be wrong, so the digest is not built and the next run retries.
     await expect(build(fakeSource({ families, usage, failOverrides: true }))).rejects.toThrow();
+  });
+});
+
+describe("Active time explanation in the digest", () => {
+  it("Both parts say how active time is counted", async () => {
+    const { text, html } = await build(fakeSource({ families: { "fam-a": [child("c-mia", "Mia")] }, usage: { "c-mia": minutes("2026-11-17", "khanacademy.org", 3) } }));
+    expect(text).toContain(ACTIVE_TIME_NOTE);
+    expect(html).toContain(ACTIVE_TIME_NOTE);
   });
 });

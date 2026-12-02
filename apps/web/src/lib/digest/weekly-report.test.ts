@@ -1,6 +1,7 @@
 import type { UsageEntry } from "@fg/shared";
 import { describe, expect, it, vi } from "vitest";
 import type { DigestChild, DigestSource } from "./content";
+import { ACTIVE_TIME_NOTE } from "../active-time";
 import type { ReportPeriod } from "./schedule";
 import { buildWeeklyReport } from "./weekly-report";
 
@@ -293,5 +294,13 @@ describe("weekly report with the family's categories", () => {
       totals: f.totals,
     });
     expect(report.text).toContain("entertainment: 50 min");
+  });
+});
+
+describe("Active time explanation in the weekly report", () => {
+  it("Both parts say how active time is counted", async () => {
+    const report = await build(fake({ families: { "fam-a": [{ id: "c-mia", name: "Mia", homeworkCategories: [], homeworkDomains: [] }] } }));
+    expect(report.text).toContain(ACTIVE_TIME_NOTE);
+    expect(report.html).toContain(ACTIVE_TIME_NOTE);
   });
 });
