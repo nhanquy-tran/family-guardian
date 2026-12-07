@@ -10,6 +10,7 @@ Facts about the platforms we build on that caused real defects or failures. Ever
 - Column-level grants: `children` and `devices` use explicit column grants; a new parent-visible or parent-editable column needs its own `grant select/update (col)`. (#10, #13)
 - `security definer` functions: `set search_path = ''` and `revoke execute ... from public, anon, authenticated`. (#7, #10)
 - `pg_cron` / `pg_net` / Vault are not available in the PGlite test harness: guard their use in migrations and verify on production after merge. (#18)
+- **Supabase refuses an UPDATE or DELETE without a filter** (pg-safeupdate), and RLS is not a filter. Always add `.eq("id", ...)` or another filter; the PGlite tests run plain SQL and do not catch this. (#256)
 
 ## Vercel / Next.js
 

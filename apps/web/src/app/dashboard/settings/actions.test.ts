@@ -30,7 +30,10 @@ const digest = (overrides: Record<string, string> = {}) =>
 
 beforeEach(() => {
   state.revalidatePath.mockReset();
-  state.fake = fakeSupabase(byTable({ families: matched }));
+  // The family read answers one row (maybeSingle); the update answers the changed rows.
+  state.fake = fakeSupabase((call) =>
+    call.table === "families" && call.ops.some(([m]) => m === "maybeSingle") ? { data: { id: "fam-1" }, error: null } : matched,
+  );
 });
 
 describe("saveDigestSettingsAction", () => {
@@ -41,6 +44,7 @@ describe("saveDigestSettingsAction", () => {
         table: "families",
         ops: [
           ["update", [{ digest_frequency: "weekly", digest_hour: 7, timezone: "Europe/Zurich", timezone_known: true }]],
+          ["eq", ["id", "fam-1"]],
           ["select", ["id"]],
         ],
       },
@@ -81,8 +85,8 @@ describe("saveWeeklyReportAction", () => {
     expect(await redirectOf(() => saveWeeklyReportAction(form({ weekly_report: "on" })))).toBe(`${PATH}?saved=1`);
     expect(await redirectOf(() => saveWeeklyReportAction(form({})))).toBe(`${PATH}?saved=1`);
     expect(state.fake.writes().map((c) => c.ops)).toEqual([
-      [["update", [{ weekly_report_enabled: true }]], ["select", ["id"]]],
-      [["update", [{ weekly_report_enabled: false }]], ["select", ["id"]]],
+      [["update", [{ weekly_report_enabled: true }]], ["eq", ["id", "fam-1"]], ["select", ["id"]]],
+      [["update", [{ weekly_report_enabled: false }]], ["eq", ["id", "fam-1"]], ["select", ["id"]]],
     ]);
   });
 
