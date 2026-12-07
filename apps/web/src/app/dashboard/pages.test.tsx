@@ -274,6 +274,19 @@ describe("overview page", () => {
     expect(out).toContain(">Overview</h1>");
   });
 
+  it("Banner", async () => {
+    state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
+    use({ pending_family_invite: { data: [{ family_name: "Nguyen family" }] } });
+    const out = html(await OverviewPage({ searchParams: query() }));
+    expect(out).toContain("You were invited to join Nguyen family");
+    expect(out).toMatch(/<button[^>]*>Join<\/button>/);
+
+    use({ pending_family_invite: { data: [] } });
+    const none = html(await OverviewPage({ searchParams: query({ invite_error: "no_invite" }) }));
+    expect(none).not.toContain("You were invited");
+    expect(none).toContain("The invite was not found or has expired.");
+  });
+
   it("leaves out the status line when recent activity fails", async () => {
     state.loadFocusOverview.mockResolvedValue({ status: "ok", children: [] });
     use({ children: { error: DB_ERROR } });
@@ -326,5 +339,30 @@ describe("settings page", () => {
     expect(out).toMatch(/<input(?=[^>]*value="daily")[^>]*checked=""/);
     expect(out).toMatch(/<option[^>]*value="8"[^>]*selected=""/);
     expect(out).toContain("Could not save");
+  });
+
+  it("shows the parents card with its confirmation and notices", async () => {
+    use({
+      family_parents: {
+        data: [
+          { user_id: "user-1", email: "me@example.com", joined_at: "2026-11-01T00:00:00Z" },
+          { user_id: "u-2", email: "other@example.com", joined_at: "2026-12-01T00:00:00Z" },
+        ],
+      },
+      family_invites: { data: [{ id: "i1", email: "new@example.com", created_at: "2026-12-06T00:00:00Z", expires_at: "2026-12-20T00:00:00Z" }] },
+    });
+    const out = html(await SettingsPage({ searchParams: query({ removeParent: "u-2", invited: "nomail", parents_error: "too-many" }) }));
+    expect(out).toContain("me@example.com");
+    expect(out).toContain("(you)");
+    expect(out).toContain("new@example.com");
+    expect(out).toContain('role="alertdialog"');
+    expect(out).toContain("could not send the e-mail");
+    expect(out).toMatch(/https?:\/\/[^<]+\/login/);
+    expect(out).toContain("at most 5 open invites");
+  });
+
+  it("shows a parents load failure", async () => {
+    use({ family_parents: { data: null, error: DB_ERROR } });
+    expect(html(await SettingsPage({ searchParams: query() }))).toContain("Could not load parents");
   });
 });

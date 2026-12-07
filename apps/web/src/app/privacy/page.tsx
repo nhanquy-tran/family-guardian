@@ -11,7 +11,7 @@ export default function PrivacyPage() {
     <main className={`${container} max-w-3xl`}>
       <article className={`${card} space-y-6 leading-relaxed`}>
       <h1 className={pageTitle}>Privacy policy</h1>
-      <p className="text-sm text-ink-2">Last updated: 1 December 2026</p>
+      <p className="text-sm text-ink-2">Last updated: 7 December 2026</p>
 
       <p>
         Family Guardian helps parents see which websites their child uses on a computer, for how long, and to block
@@ -40,6 +40,12 @@ export default function PrivacyPage() {
 
       <h2 className="text-xl font-semibold">Parents&apos; data</h2>
       <p>Parents sign in with Google. We store their name, e-mail address and the children and devices they add.</p>
+      <p>
+        A parent can invite another adult, for example the other parent, by the e-mail address of their Google account. We
+        store the invited e-mail address until the invite is accepted, or for up to 14 days if it is not, and send one
+        invite e-mail to it. Once accepted, the invited person is a parent of the family like the first one: every parent
+        of a family sees the same data and has the same rights. Inviting a parent collects nothing new from the child.
+      </p>
 
       <h2 className="text-xl font-semibold">How data is used and shared</h2>
       <p>
