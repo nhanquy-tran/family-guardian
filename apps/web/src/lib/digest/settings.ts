@@ -12,7 +12,14 @@ export function isValidTimezone(value: unknown): value is string {
   }
 }
 
-// RLS limits the update to the caller's family.
+/** The caller's family id (RLS shows only their own family), or null. */
+async function callerFamilyId(client: SupabaseClient): Promise<string | null> {
+  const { data, error } = await client.from("families").select("id").maybeSingle();
+  const id = (data as { id?: unknown } | null)?.id;
+  return error || typeof id !== "string" ? null : id;
+}
+
+// Supabase refuses an UPDATE without a WHERE clause, so every update names the family; RLS still limits it to the caller's.
 export async function saveDigestSettings(
   client: SupabaseClient,
   input: { frequency: unknown; hour: unknown; timezone: unknown },
@@ -28,9 +35,12 @@ export async function saveDigestSettings(
   ) {
     return { ok: false, error: "invalid" };
   }
+  const familyId = await callerFamilyId(client);
+  if (!familyId) return { ok: false, error: "failed" };
   const { data, error } = await client
     .from("families")
     .update({ digest_frequency: frequency, digest_hour: hour, timezone, timezone_known: true })
+    .eq("id", familyId)
     .select("id");
   if (error || !data || data.length === 0) return { ok: false, error: "failed" };
   return { ok: true };
@@ -46,7 +56,9 @@ export type WeeklyReportLoadResult = { ok: true; enabled: boolean } | { ok: fals
 
 export async function saveWeeklyReportSetting(client: SupabaseClient, enabled: unknown): Promise<WeeklyReportSaveResult> {
   if (typeof enabled !== "boolean") return { ok: false, error: "invalid" };
-  const { data, error } = await client.from("families").update({ weekly_report_enabled: enabled }).select("id");
+  const familyId = await callerFamilyId(client);
+  if (!familyId) return { ok: false, error: "failed" };
+  const { data, error } = await client.from("families").update({ weekly_report_enabled: enabled }).eq("id", familyId).select("id");
   if (error || !data || data.length === 0) return { ok: false, error: "failed" };
   return { ok: true };
 }

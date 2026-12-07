@@ -7,6 +7,8 @@ type Row = Record<string, unknown>;
 /**
  * Fake client for `families`. update(values) applies to the rows that pass the eq() filters added after it
  * (RLS stands in for the caller's family filter), and select() returns the changed rows.
+ * Like Supabase's PostgREST, an update without any filter is refused (pg-safeupdate, code 21000).
+ * select("id").maybeSingle() reads the caller's family (the first row).
  * `fail` makes the update return an error, `noRows` makes it change nothing.
  */
 function fakeClient(rows: Row[], opts: { fail?: boolean; noRows?: boolean } = {}) {
@@ -14,6 +16,9 @@ function fakeClient(rows: Row[], opts: { fail?: boolean; noRows?: boolean } = {}
   const from = vi.fn((table: string) => {
     expect(table).toBe("families");
     return {
+      select() {
+        return { maybeSingle: async () => ({ data: rows[0] ? { id: rows[0].id } : null, error: null }) };
+      },
       update(values: Row) {
         updates.push(values);
         const filters: [string, unknown][] = [];
@@ -27,6 +32,7 @@ function fakeClient(rows: Row[], opts: { fail?: boolean; noRows?: boolean } = {}
           },
           then(resolve: (v: unknown) => void) {
             if (opts.fail) return resolve({ data: null, error: { message: "db error" } });
+            if (filters.length === 0) return resolve({ data: null, error: { code: "21000", message: "UPDATE requires a WHERE clause" } });
             const hit = opts.noRows ? [] : rows.filter((r) => filters.every(([c, v]) => r[c] === v));
             for (const r of hit) Object.assign(r, values);
             resolve({ data: hit.map((r) => ({ id: r.id })), error: null });
@@ -89,6 +95,24 @@ describe("captureFamilyTimezone", () => {
     const known = fakeClient([{ ...defaults(), timezone: "Asia/Tokyo", timezone_known: true }]);
     await captureFamilyTimezone(known.client, "Europe/Zurich");
     expect(known.rows[0]).toMatchObject({ timezone: "Asia/Tokyo", timezone_known: true });
+  });
+});
+
+describe("family settings updates name the family", () => {
+  it("Every update filters by the caller's family id", async () => {
+    const f = fakeClient([defaults(), { ...defaults(), id: "fam-2" }]);
+    expect(await saveDigestSettings(f.client, { frequency: "weekly", hour: 8, timezone: "Asia/Saigon" })).toEqual({ ok: true });
+    expect(await saveWeeklyReportSetting(f.client, true)).toEqual({ ok: true });
+    expect(f.rows[0]).toMatchObject({ id: "fam-1", digest_frequency: "weekly", weekly_report_enabled: true });
+    expect(f.rows[1]).toMatchObject({ id: "fam-2", digest_frequency: "daily" });
+    expect(f.rows[1]).not.toHaveProperty("weekly_report_enabled");
+  });
+
+  it("No family for the caller fails without an update", async () => {
+    const f = fakeClient([]);
+    expect(await saveDigestSettings(f.client, { frequency: "weekly", hour: 8, timezone: "UTC" })).toEqual({ ok: false, error: "failed" });
+    expect(await saveWeeklyReportSetting(f.client, true)).toEqual({ ok: false, error: "failed" });
+    expect(f.updates).toEqual([]);
   });
 });
 
