@@ -5,7 +5,7 @@ export type FakeResult = { data?: unknown; error?: FakeError | null };
 export type FakeCall = { table: string; ops: [string, unknown[]][] };
 export type Resolver = (call: FakeCall) => FakeResult;
 
-const CHAIN = ["select", "insert", "update", "delete", "upsert", "eq", "in", "gt", "not", "order", "range"];
+const CHAIN = ["select", "insert", "update", "delete", "upsert", "eq", "in", "is", "gt", "not", "order", "range"];
 const WRITES = ["insert", "update", "delete", "upsert"];
 
 export const RLS_VIOLATION: FakeError = { code: "42501", message: "new row violates row-level security policy" };
@@ -35,11 +35,14 @@ export function byTable(results: Record<string, FakeResult | FakeResult[]>): Res
   };
 }
 
-/** Records every from() call and its chained operations; each awaited chain is answered by `resolve`. */
-export function fakeSupabase(resolve: Resolver = byTable({}), user: { id: string } | null = { id: "user-1" }) {
+/**
+ * Records every from() and rpc() call and its chained operations; each awaited chain is answered by `resolve`.
+ * An rpc call is recorded under the function name with an `rpc` op holding its arguments.
+ */
+export function fakeSupabase(resolve: Resolver = byTable({}), user: { id: string; email?: string } | null = { id: "user-1" }) {
   const calls: FakeCall[] = [];
-  const from = (table: string) => {
-    const call: FakeCall = { table, ops: [] };
+  const from = (table: string, first?: [string, unknown[]]) => {
+    const call: FakeCall = { table, ops: first ? [first] : [] };
     calls.push(call);
     const settle = () => {
       try {
@@ -64,7 +67,8 @@ export function fakeSupabase(resolve: Resolver = byTable({}), user: { id: string
     }
     return chain;
   };
+  const rpc = (name: string, args?: unknown) => from(name, ["rpc", args === undefined ? [] : [args]]);
   const auth = { getUser: async () => ({ data: { user }, error: null }) };
   const writes = () => calls.filter((c) => c.ops.some(([m]) => WRITES.includes(m)));
-  return { client: { from, auth } as unknown as SupabaseClient, calls, writes };
+  return { client: { from: (table: string) => from(table), rpc, auth } as unknown as SupabaseClient, calls, writes };
 }

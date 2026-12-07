@@ -30,5 +30,6 @@ Open an ADR only when your change touches its subject. All accepted unless noted
 | [0024](0024-firefox-unlisted-amo-self-hosted.md) | Firefox: same extension, unlisted AMO-signed add-on hosted on our domain, force-installed by policy; lost site access reported as one yes/no heartbeat value | Firefox, install, store, permissions, anything the extension sends |
 | [0025](0025-site-access-incidents.md) | Site-access incidents per device, written by trigger, kept 90 days | site access alerts, digest, stored data |
 | [0026](0026-family-custom-categories.md) | Family custom categories in new tables (no constraint changes); new optional rules-contract fields old extensions ignore | categories, limits, blocks, rules contract |
+| [0027](0027-several-parents-per-family.md) | A family can have more than one parent (same rights); invites store the invited e-mail for up to 14 days or until accepted | parents, auth, family data, stored data, e-mail |
 
 Factory decisions (0006, 0007, 0013–0015, 0017–0019, 0022, 0023) now continue in [nhanquy-tran/ai-factory docs/decisions](https://github.com/nhanquy-tran/ai-factory/tree/main/docs/decisions); these files stay as history.

@@ -12,7 +12,17 @@ vi.mock("../../../lib/supabase/server", () => ({
   }),
 }));
 vi.mock("../../../lib/digest/settings", () => ({ loadWeeklyReportSetting: mocks.loadWeeklyReportSetting }));
-vi.mock("./actions", () => ({ saveDigestSettingsAction: vi.fn(), saveWeeklyReportAction: vi.fn() }));
+vi.mock("../../../lib/family-parents", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadFamilyParents: async () => ({ ok: false }),
+}));
+vi.mock("./actions", () => ({
+  saveDigestSettingsAction: vi.fn(),
+  saveWeeklyReportAction: vi.fn(),
+  inviteParentAction: vi.fn(),
+  cancelInviteAction: vi.fn(),
+  removeParentAction: vi.fn(),
+}));
 
 async function render(): Promise<string> {
   const { default: Page } = await import("./page");

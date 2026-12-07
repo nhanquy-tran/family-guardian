@@ -1,14 +1,29 @@
 import { ActionForm } from "../../../components/action-form";
+import { ParentsCard } from "../../../components/parents-card";
 import { alertError, buttonPrimary, card, input, pageTitle, pillGreen } from "../../../components/ui";
 import { WeeklyReportForm } from "../../../components/weekly-report-form";
 import { loadWeeklyReportSetting } from "../../../lib/digest/settings";
+import { appBaseUrl, loadFamilyParents } from "../../../lib/family-parents";
 import { createClient } from "../../../lib/supabase/server";
-import { saveDigestSettingsAction, saveWeeklyReportAction } from "./actions";
+import {
+  cancelInviteAction,
+  inviteParentAction,
+  removeParentAction,
+  saveDigestSettingsAction,
+  saveWeeklyReportAction,
+} from "./actions";
 import { TimezoneField } from "./timezone-field";
 
-type SearchParams = Promise<{ error?: string | string[]; saved?: string | string[] }>;
+type Param = string | string[] | undefined;
+type SearchParams = Promise<{ error?: Param; saved?: Param; invited?: Param; parents_error?: Param; removeParent?: Param }>;
 
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
+
+function inviteNotice(value: Param): "sent" | "nomail" | undefined {
+  const invited = first(value);
+  if (invited === "nomail") return "nomail";
+  return invited ? "sent" : undefined;
+}
 
 type FamilyDigest = { digest_frequency: "daily" | "weekly"; digest_hour: number; timezone: string };
 
@@ -20,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   const frequency = family?.digest_frequency ?? "daily";
   const hour = family?.digest_hour ?? 8;
   const error = first(params.error);
-  const report = await loadWeeklyReportSetting(client);
+  const [report, parents] = await Promise.all([loadWeeklyReportSetting(client), loadFamilyParents(client, new Date())]);
 
   return (
     <div className="space-y-6">
@@ -70,6 +85,16 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
           Could not load the weekly report setting
         </p>
       )}
+      <ParentsCard
+        data={parents}
+        notice={inviteNotice(params.invited)}
+        error={first(params.parents_error)}
+        confirmRemoveId={first(params.removeParent) ?? null}
+        signInUrl={`${appBaseUrl(process.env)}/login`}
+        inviteAction={inviteParentAction}
+        cancelAction={cancelInviteAction}
+        removeAction={removeParentAction}
+      />
     </div>
   );
 }
