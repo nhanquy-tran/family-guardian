@@ -13,9 +13,9 @@
     "@fg/shared": "*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.120.0",
     "@types/node": "^22",
     "tsx": "^4.23.15",
     "typescript": "^5"
